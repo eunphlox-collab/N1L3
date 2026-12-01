@@ -339,7 +339,7 @@ end
 
 local files = {
 ["assets"] = {
-["api.lua"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/api.lua"),
+["api.lua"] = safeHttp("https://raw.githubusercontent.com/eunphlox-collab/N1L3/refs/heads/main/api.lua"),
 ["sparkle.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/sparkle.ogg"),
 ["skeet.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/skeet.ogg"),
 ["neverlose.ogg"] = safeHttp(
