@@ -1,4 +1,3 @@
---[[
 -- > ( luraph variables )
 
 if not LPH_OBFUSCATED then
@@ -18,9 +17,12 @@ LPH_JIT = function(...)
 return ...
 end
 end
---]]
 
 -- > ( global cheat variables )
+
+local cloneref = (cloneref or clonereference or function(instance: any)
+	return instance
+end)
 
 local file_path = getgenv().custom_folder or "juju recode"
 local user_input_service = cloneref(game:GetService("UserInputService"))
@@ -337,7 +339,7 @@ end
 
 local files = {
 ["assets"] = {
-["api.luau"] = safeHttp("https://raw.githubusercontent.com/eunphlox-collab/N1L3/refs/heads/main/api.luau"),
+["api.lua"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/api.lua"),
 ["sparkle.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/sparkle.ogg"),
 ["skeet.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/skeet.ogg"),
 ["neverlose.ogg"] = safeHttp(
@@ -422,7 +424,7 @@ end
 
 drawing = Drawing
 LPH_NO_VIRTUALIZE(function()
-drawing = _G.FORCE_REAL_DRAWING and Drawing or loadstring(readfile(file_path .. "/assets/api.luau"))()
+drawing = _G.FORCE_REAL_DRAWING and Drawing or loadstring(readfile(file_path .. "/assets/api.lua"))()
 end)()
 
 getgenv()["fake_drawing"] = drawing
