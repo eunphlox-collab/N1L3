@@ -256,17 +256,12 @@ active_tweens[property][object] = tween
 end
 
 delay(tween_duration, function()
-if menu["unloaded"] then
-return
-end
 for property, tween in tween_functions do
 for i = 1, #heartbeat do
 if heartbeat[i] == tween then
 remove(heartbeat, i)
 
-pcall(function()
 object[property] = properties[property]
-end)
 break
 end
 end
