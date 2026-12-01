@@ -8627,13 +8627,11 @@ local old_drawing = env["fake_drawing"]
 
 local metatables = {}
 
---[[
 local real = getrawmetatable
 env["_OG"] = real
 env["getrawmetatable"] = newcclosure(function(instance)
 local mt = real(instance)
 metatables[instance] = mt
---]]
 
 return mt
 end)
