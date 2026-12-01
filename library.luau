@@ -422,7 +422,7 @@ end
 
 drawing = Drawing
 LPH_NO_VIRTUALIZE(function()
-drawing = _G.FORCE_REAL_DRAWING and Drawing or loadstring(readfile(file_path .. "/assets/api.lua"))()
+drawing = _G.FORCE_REAL_DRAWING and Drawing or loadstring(readfile(file_path .. "/assets/api.luau"))()
 end)()
 
 getgenv()["fake_drawing"] = drawing
