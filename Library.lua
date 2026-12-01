@@ -256,12 +256,17 @@ active_tweens[property][object] = tween
 end
 
 delay(tween_duration, function()
+if menu["unloaded"] then
+return
+end
 for property, tween in tween_functions do
 for i = 1, #heartbeat do
 if heartbeat[i] == tween then
 remove(heartbeat, i)
 
+pcall(function()
 object[property] = properties[property]
+end)
 break
 end
 end
@@ -8626,6 +8631,8 @@ local old_drawing = env["fake_drawing"]
 
 env["_JUJU"] = function()
 env["_JUJU"] = nil
+menu["unloaded"] = true
+table.clear(heartbeat)
 
 for _, group in menu["groups"] do
 for _, tab in group["tabs"] do
@@ -8653,6 +8660,8 @@ end
 end
 end
 
+table.clear(heartbeat)
+
 for i = 1, #connections do
 connections[i]:Disconnect()
 end
@@ -8663,9 +8672,9 @@ context_action_service:UnbindCoreAction(context_action_typing_core)
 context_action_service:UnbindAction(context_action_scroll)
 
 if old_drawing and old_drawing["_UNLOAD"] then
-old_drawing["_UNLOAD"]()
+pcall(old_drawing["_UNLOAD"])
 elseif old_drawing and old_drawing["_UNLOADCache"] then
-old_drawing["_UNLOADCache"]()
+pcall(old_drawing["_UNLOADCache"])
 end
 end
 
