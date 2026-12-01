@@ -21,6 +21,8 @@ end
 
 -- > ( global cheat variables )
 
+_G.FORCE_REAL_DRAWING = true
+
 local file_path = getgenv().custom_folder or "juju recode"
 local user_input_service = cloneref(game:GetService("UserInputService"))
 local get_mouse_location = user_input_service["GetMouseLocation"]
