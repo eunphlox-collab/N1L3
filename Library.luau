@@ -1,3 +1,4 @@
+--[[
 -- > ( luraph variables )
 
 if not LPH_OBFUSCATED then
@@ -17,6 +18,7 @@ LPH_JIT = function(...)
 return ...
 end
 end
+--]]
 
 -- > ( global cheat variables )
 
