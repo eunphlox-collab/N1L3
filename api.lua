@@ -1,6 +1,10 @@
+    local cloneref = cloneref or clonereference or function(instance: any)
+	    return instance
+    end
+    local clonefunction = clonefunction or function(v)
+	    return v
+    end
     local env = getgenv and getgenv() or _G
-    local cloneref = function(v) return v end
-    local clonefunction = function(v) return v end
   
     -- // Variables
     local TextService = cloneref(game:GetService("TextService"))
