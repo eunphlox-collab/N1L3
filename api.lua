@@ -68,9 +68,12 @@
             FontObject = Font.new(FontData, Enum.FontWeight.Regular)
         else
             local TempPath = HttpService:GenerateGUID(false)
-  
-            writefile(`Drawing2FontCache/{FontName}.ttf`, crypt.base64.decode(FontData))
-            FontData = `Drawing2FontCache/{FontName}.ttf`
+            local FontPath = `Drawing2FontCache/{FontName}.ttf`
+
+            if not isfile(FontPath) then
+                writefile(FontPath, crypt.base64.decode(FontData))
+            end
+            FontData = FontPath
         
             writefile(TempPath, HttpService:JSONEncode({
                 ["name"] = FontName,
