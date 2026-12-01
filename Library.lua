@@ -8628,7 +8628,7 @@ local metatables = {}
 
 local real = getrawmetatable
 env["_OG"] = real
-env["getrawmetatable"] = newcclosure(function(instance)
+--env["getrawmetatable"] = newcclosure(function(instance)
 local mt = real(instance)
 metatables[instance] = mt
 
