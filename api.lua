@@ -688,30 +688,33 @@
     end
   
     function Image:__SET_IMAGE(data, isUri)
-        task.spawn(function()
-            if isUri then
-                data = HttpGet(game, data, true)
-            end
-  
-            if not Drawing2.__IMAGE_CACHE[data] then
-                local TempPath = HttpService:GenerateGUID(false)
-  
-                writefile(TempPath, data)
-                Drawing2.__IMAGE_CACHE[data] = getcustomasset(TempPath)
-                delfile(TempPath)
-            end
-  
-            local object = self.__OBJECT
-  
-            self.__PROPERTIES.Data = Drawing2.__IMAGE_CACHE[data]
-            object.Image = Drawing2.__IMAGE_CACHE[data]
-  
-            object["Visible"] = true
-            
-            task.delay(0, function()
-                object["Visible"] = self.__PROPERTIES["Visible"]
+        if not data or data == "" then
+            return
+        end
+
+        if isUri then
+            task.spawn(function()
+                local fetched = HttpGet(game, data, true)
+                if fetched then
+                    self:__SET_IMAGE(fetched, false)
+                end
             end)
-        end)
+            return
+        end
+
+        local cached = Drawing2.__IMAGE_CACHE[data]
+        if not cached then
+            local TempPath = "Drawing2FontCache/" .. HttpService:GenerateGUID(false) .. ".png"
+            writefile(TempPath, data)
+            cached = getcustomasset(TempPath)
+            Drawing2.__IMAGE_CACHE[data] = cached
+            task.delay(5, pcall, delfile, TempPath)
+        end
+
+        local object = self.__OBJECT
+        self.__PROPERTIES.Data = cached
+        object.Image = cached
+        object.Visible = self.__PROPERTIES["Visible"]
     end
   
     function Image:Remove()
