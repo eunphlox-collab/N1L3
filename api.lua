@@ -135,12 +135,19 @@
     Drawing2.sgui = __ROOT
     
     function Drawing2._UNLOADCache()
-        for idx, object in Drawing2.__OBJECT_CACHE do
-            if rawget(object, "__OBJECT_EXISTS") then
+        for idx = #Drawing2.__OBJECT_CACHE, 1, -1 do
+            local object = Drawing2.__OBJECT_CACHE[idx]
+            if object and rawget(object, "__OBJECT_EXISTS") then
                 object:Remove()
             end
         end
+        table.clear(Drawing2.__OBJECT_CACHE)
+        if __ROOT then
+            __ROOT:Destroy()
+            __ROOT = nil
+        end
     end
+    Drawing2._UNLOAD = Drawing2._UNLOADCache
   
     local function UpdatePosition(object, from, to, thickness)
         local center = (from + to) / 2
