@@ -1,5 +1,5 @@
 -- > ( luraph variables )
-
+--[[
 if not LPH_OBFUSCATED then
 LPH_JIT_MAX = function(...)
 return ...
@@ -17,12 +17,9 @@ LPH_JIT = function(...)
 return ...
 end
 end
+--]]
 
 -- > ( global cheat variables )
-
-local cloneref = (cloneref or clonereference or function(instance: any)
-	return instance
-end)
 
 local file_path = getgenv().custom_folder or "juju recode"
 local user_input_service = cloneref(game:GetService("UserInputService"))
