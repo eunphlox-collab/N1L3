@@ -8618,24 +8618,11 @@ do
 local unload = getgenv()["_JUJU"]
 
 if unload then
-unload()
+pcall(unload)
 end
 
 local env = getgenv()
 local old_drawing = env["fake_drawing"]
-
-local metatables = {}
-
-local real = getrawmetatable
-env["_OG"] = real
-env["getrawmetatable"] = newcclosure(function(instance)
-local mt = real(instance)
-metatables[instance] = mt
-
-return mt
-end)
-
-getrawmetatable = env["getrawmetatable"]
 
 env["_JUJU"] = function()
 env["_JUJU"] = nil
@@ -8675,13 +8662,11 @@ context_action_service:UnbindAction(context_action_typing)
 context_action_service:UnbindCoreAction(context_action_typing_core)
 context_action_service:UnbindAction(context_action_scroll)
 
-env["getrawmetatable"] = real
-
-for instance, mt in metatables do
-setrawmetatable(instance, mt)
-end
-
+if old_drawing and old_drawing["_UNLOAD"] then
 old_drawing["_UNLOAD"]()
+elseif old_drawing and old_drawing["_UNLOADCache"] then
+old_drawing["_UNLOADCache"]()
+end
 end
 
 -- >> ( render / tween loop )
