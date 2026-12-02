@@ -1,16 +1,16 @@
     local cloneref = cloneref or clonereference or function(instance: any)
 	    return instance
     end
-    local clonefunction = clonefunction or function(v)
+    local clonefunction = function(v)
 	    return v
     end
     local env = getgenv and getgenv() or _G
-  
-    -- // Variables
+
+    local cloned_game = cloneref(game)
     local TextService = cloneref(game:GetService("TextService"))
     local HttpService = cloneref(game:GetService("HttpService"))
-  
-    local HttpGet = clonefunction(game.HttpGet)
+
+    local HttpGet = cloned_game.HttpGet
     local GetTextBoundsAsync = clonefunction(TextService.GetTextBoundsAsync)
   
     local floor = clonefunction(math.floor)
@@ -128,7 +128,7 @@
         DisplayOrder = 10,
         Name = HttpService:GenerateGUID(false),
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-        Parent = gethui()
+        Parent = cloneref(gethui())
     })
   
 
@@ -704,7 +704,7 @@
 
         if isUri then
             task.spawn(function()
-                local fetched = HttpGet(game, data, true)
+                local fetched = HttpGet(cloned_game, data, true)
                 if fetched then
                     self:__SET_IMAGE(fetched, false)
                 end
