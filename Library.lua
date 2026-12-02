@@ -1,4 +1,5 @@
 -- > ( luraph variables )
+
 if not LPH_OBFUSCATED then
 LPH_JIT_MAX = function(...)
 return ...
@@ -181,23 +182,19 @@ OutlineColor = {},
 [15] = {},
 }
 
-local is_unloaded = false
 local tween = nil
 do
 local sqrt = math["sqrt"]
 
 tween = LPH_NO_VIRTUALIZE(function(object, properties, easing_style, _, tween_duration)
-if is_unloaded or not object then
-return
-end
-
 local start_time = clock()
+
 local tween_functions = {}
 
 for property, value in properties do
 local tweens = active_tweens[property]
-if tweens then
 local old_tween = tweens[object]
+
 if old_tween then
 for i = 1, #heartbeat do
 if heartbeat[i] == old_tween then
@@ -206,37 +203,25 @@ break
 end
 end
 end
-end
 
-local ok, old_value = pcall(function()
-return object[property]
-end)
-if not ok or old_value == nil then
-continue
-end
+local old_value = object[property]
 
 if property == "Color" or property == "Color3" or property == "FillColor" or property == "OutlineColor" then
 tween_functions[property] = function()
-if is_unloaded then
-return
-end
-local t = tween_duration > 0 and clamp((clock() - start_time) / tween_duration, 0, 1) or 1
-pcall(function()
+local t = ((clock() - start_time) / tween_duration)
 object[property] = color3_lerp(
 old_value,
 value,
 easing_style == exponential and (t == 1 and 1 or 1 - 2 ^ (-10 * t))
 or easing_style == quad and t ^ 2
 or sqrt(1 - (t - 1) ^ 2)
-)
-end)
+) or easing_style == "sine" and t < 0.5 and 0.5 * math.sin(clamp(t, 0, 1) * 355 / 113) or 0.5 + 0.5 * (1 - math.cos(
+(clamp(t, 0, 1) - 0.5) * 355 / 113
+))
 end
 elseif property == "tween_position" or property == "tween_size" then
 tween_functions[property] = function()
-if is_unloaded then
-return
-end
-local t = tween_duration > 0 and clamp((clock() - start_time) / tween_duration, 0, 1) or 1
+local t = ((clock() - start_time) / tween_duration)
 local tween_value = easing_style == exponential and (t == 1 and 1 or 1 - 2 ^ (-10 * t))
 or easing_style == quad and t ^ 2
 or sqrt(1 - (t - 1) ^ 2)
@@ -249,47 +234,33 @@ new["Y"]["Scale"] * tween_value,
 new["Y"]["Offset"] * tween_value
 )
 
-pcall(function()
 object[property] = old_value + new
-end)
 end
 else
 tween_functions[property] = function()
-if is_unloaded then
-return
-end
-local t = tween_duration > 0 and clamp((clock() - start_time) / tween_duration, 0, 1) or 1
-pcall(function()
+local t = ((clock() - start_time) / tween_duration)
+
 object[property] = old_value
 + (value - old_value)
 * (easing_style == exponential and (t == 1 and 1 or 1 - 2 ^ (-10 * t)) or easing_style == quad and t ^ 2 or sqrt(
 1 - (t - 1) ^ 2
 ))
-end)
 end
 end
 end
 
-for property, fn in tween_functions do
-heartbeat[#heartbeat + 1] = fn
-if active_tweens[property] then
-active_tweens[property][object] = fn
-end
+for property, tween in tween_functions do
+heartbeat[#heartbeat + 1] = tween
+active_tweens[property][object] = tween
 end
 
 delay(tween_duration, function()
-if is_unloaded then
-return
-end
-for property, fn in tween_functions do
+for property, tween in tween_functions do
 for i = 1, #heartbeat do
-if heartbeat[i] == fn then
+if heartbeat[i] == tween then
 remove(heartbeat, i)
-if not is_unloaded then
-pcall(function()
+
 object[property] = properties[property]
-end)
-end
 break
 end
 end
@@ -337,6 +308,9 @@ theme = "",
 
 local drawing
 local drawing_proxy
+
+do
+-- > ( file system )
 
 do
 do
@@ -8632,16 +8606,27 @@ do
 local unload = getgenv()["_JUJU"]
 
 if unload then
-pcall(unload)
+unload()
 end
 
 local env = getgenv()
 local old_drawing = env["fake_drawing"]
 
+local metatables = {}
+
+local real = getrawmetatable
+env["_OG"] = real
+env["getrawmetatable"] = newcclosure(function(instance)
+local mt = real(instance)
+metatables[instance] = mt
+
+return mt
+end)
+
+getrawmetatable = env["getrawmetatable"]
+
 env["_JUJU"] = function()
 env["_JUJU"] = nil
-is_unloaded = true
-table.clear(heartbeat)
 
 for _, group in menu["groups"] do
 for _, tab in group["tabs"] do
@@ -8669,8 +8654,6 @@ end
 end
 end
 
-table.clear(heartbeat)
-
 for i = 1, #connections do
 connections[i]:Disconnect()
 end
@@ -8680,11 +8663,13 @@ context_action_service:UnbindAction(context_action_typing)
 context_action_service:UnbindCoreAction(context_action_typing_core)
 context_action_service:UnbindAction(context_action_scroll)
 
-if old_drawing and old_drawing["_UNLOAD"] then
-pcall(old_drawing["_UNLOAD"])
-elseif old_drawing and old_drawing["_UNLOADCache"] then
-pcall(old_drawing["_UNLOADCache"])
+env["getrawmetatable"] = real
+
+for instance, mt in metatables do
+setrawmetatable(instance, mt)
 end
+
+old_drawing["_UNLOAD"]()
 end
 
 -- >> ( render / tween loop )
