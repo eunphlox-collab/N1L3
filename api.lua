@@ -1,3 +1,13 @@
+if not LPH_OBFUSCATED then
+    LPH_CRASH = function() while true do end end
+    LPH_ENCNUM = function(n) return n end
+    LPH_ENCSTR = function(s) return s end
+    LPH_JIT = function(f) return f end
+    LPH_NO_VIRTUALIZE = function(f) return f end
+    LPH_NO_UPVALUES = function(f) return f end
+  end
+  
+  
     local cloneref = cloneref or clonereference or function(instance: any)
 	    return instance
     end
@@ -68,12 +78,9 @@
             FontObject = Font.new(FontData, Enum.FontWeight.Regular)
         else
             local TempPath = HttpService:GenerateGUID(false)
-            local FontPath = `Drawing2FontCache/{FontName}.ttf`
-
-            if not isfile(FontPath) then
-                writefile(FontPath, crypt.base64.decode(FontData))
-            end
-            FontData = FontPath
+  
+            writefile(`Drawing2FontCache/{FontName}.ttf`, crypt.base64.decode(FontData))
+            FontData = `Drawing2FontCache/{FontName}.ttf`
         
             writefile(TempPath, HttpService:JSONEncode({
                 ["name"] = FontName,
@@ -135,19 +142,12 @@
     Drawing2.sgui = __ROOT
     
     function Drawing2._UNLOADCache()
-        for idx = #Drawing2.__OBJECT_CACHE, 1, -1 do
-            local object = Drawing2.__OBJECT_CACHE[idx]
-            if object and rawget(object, "__OBJECT_EXISTS") then
+        for idx, object in Drawing2.__OBJECT_CACHE do
+            if rawget(object, "__OBJECT_EXISTS") then
                 object:Remove()
             end
         end
-        table.clear(Drawing2.__OBJECT_CACHE)
-        if __ROOT then
-            __ROOT:Destroy()
-            __ROOT = nil
-        end
     end
-    Drawing2._UNLOAD = Drawing2._UNLOADCache
   
     local function UpdatePosition(object, from, to, thickness)
         local center = (from + to) / 2
@@ -698,33 +698,36 @@
     end
   
     function Image:__SET_IMAGE(data, isUri)
-        if not data or data == "" then
-            return
-        end
-
-        if isUri then
-            task.spawn(function()
-                local fetched = HttpGet(cloned_game, data, true)
-                if fetched then
-                    self:__SET_IMAGE(fetched, false)
-                end
+        task.spawn(function()
+            if isUri then
+                task.spawn(function()
+                    local fetched = HttpGet(cloned_game, data, true)
+                    if fetched then
+                        self:__SET_IMAGE(fetched, false)
+                    end
+                end)
+                return
+            end
+  
+            if not Drawing2.__IMAGE_CACHE[data] then
+                local TempPath = HttpService:GenerateGUID(false)
+  
+                writefile(TempPath, data)
+                Drawing2.__IMAGE_CACHE[data] = getcustomasset(TempPath)
+                delfile(TempPath)
+            end
+  
+            local object = self.__OBJECT
+  
+            self.__PROPERTIES.Data = Drawing2.__IMAGE_CACHE[data]
+            object.Image = Drawing2.__IMAGE_CACHE[data]
+  
+            object["Visible"] = true
+            
+            task.delay(0, function()
+                object["Visible"] = self.__PROPERTIES["Visible"]
             end)
-            return
-        end
-
-        local cached = Drawing2.__IMAGE_CACHE[data]
-        if not cached then
-            local TempPath = "Drawing2FontCache/" .. HttpService:GenerateGUID(false) .. ".png"
-            writefile(TempPath, data)
-            cached = getcustomasset(TempPath)
-            Drawing2.__IMAGE_CACHE[data] = cached
-            task.delay(5, pcall, delfile, TempPath)
-        end
-
-        local object = self.__OBJECT
-        self.__PROPERTIES.Data = cached
-        object.Image = cached
-        object.Visible = self.__PROPERTIES["Visible"]
+        end)
     end
   
     function Image:Remove()
