@@ -1,5 +1,4 @@
 -- > ( luraph variables )
---[[
 if not LPH_OBFUSCATED then
 LPH_JIT_MAX = function(...)
 return ...
@@ -17,7 +16,6 @@ LPH_JIT = function(...)
 return ...
 end
 end
---]]
 
 -- > ( global cheat variables )
 
@@ -26,12 +24,12 @@ local user_input_service = cloneref(game:GetService("UserInputService"))
 local get_mouse_location = user_input_service["GetMouseLocation"]
 local players_service = cloneref(game:GetService("Players"))
 local local_player = players_service["LocalPlayer"]
-local mouse = local_player:GetMouse()
+local mouse = cloneref(local_player:GetMouse())
 local tween_service = cloneref(game:GetService("TweenService"))
 local get_value = tween_service["GetValue"]
 local run_service = cloneref(game:GetService("RunService"))
 local http_service = cloneref(game:GetService("HttpService"))
-local workspace = workspace
+local workspace = cloneref(game:GetService("Workspace"))
 local camera = cloneref(workspace["CurrentCamera"])
 local hui = cloneref(gethui())
 
@@ -8642,7 +8640,7 @@ local old_drawing = env["fake_drawing"]
 
 env["_JUJU"] = function()
 env["_JUJU"] = nil
-menu["unloaded"] = true
+is_unloaded = true
 table.clear(heartbeat)
 
 for _, group in menu["groups"] do
