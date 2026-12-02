@@ -341,87 +341,66 @@ local drawing
 local drawing_proxy
 
 do
--- > ( file system )
-
 do
-local function safeHttp(url)
-local ok, res = pcall(function()
-return game:HttpGet(url)
-end)
-if not ok or not res then
-warn("Failed to fetch:", url)
-return nil
+local http_request = request or http_request or (syn and syn.request)
+local cloned_game = cloneref(game)
+
+local function fetch(url)
+if http_request then
+local ok, res = pcall(http_request, {
+Url = url,
+Method = "GET",
+})
+if ok and res and res.Body then
+return res.Body
 end
+end
+
+local ok, res = pcall(function()
+return cloned_game:HttpGet(url)
+end)
+if ok and res then
 return res
 end
 
-local function debugRBXM(folder, name, url)
-local ok, data = pcall(safeHttp, url)
-if not ok or not data then
-warn("[RBXM DEBUG] Failed to download:", folder, name, url)
 return nil
-end
-return data -- always returns string, never a function
 end
 
 local files = {
 ["assets"] = {
-["api.lua"] = safeHttp("https://raw.githubusercontent.com/eunphlox-collab/N1L3/refs/heads/main/api.lua"),
-["sparkle.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/sparkle.ogg"),
-["skeet.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/skeet.ogg"),
-["neverlose.ogg"] = safeHttp(
-"https://raw.githubusercontent.com/panduh16/juju/main/assets/neverlose.ogg"
-),
-["break.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/break.ogg"),
-["mc bow.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/mc%20bow.ogg"),
-["primordial.ogg"] = safeHttp(
-"https://raw.githubusercontent.com/panduh16/juju/main/assets/primordial.ogg"
-),
-["rust.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/rust.ogg"),
-["sexy.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/sexy.ogg"),
-["jaydes.png"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/jaydes.png"),
-["1.png"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/1.png"),
-["2.png"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/2.png"),
-["logo.png"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/logo.png"),
-["saturation.png"] = safeHttp(
-"https://raw.githubusercontent.com/panduh16/juju/main/assets/saturation.png"
-),
+["api.lua"] = "https://raw.githubusercontent.com/eunphlox-collab/N1L3/refs/heads/main/api.lua",
+["sparkle.ogg"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/sparkle.ogg",
+["skeet.ogg"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/skeet.ogg",
+["neverlose.ogg"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/neverlose.ogg",
+["break.ogg"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/break.ogg",
+["mc bow.ogg"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/mc%20bow.ogg",
+["primordial.ogg"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/primordial.ogg",
+["rust.ogg"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/rust.ogg",
+["sexy.ogg"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/sexy.ogg",
+["jaydes.png"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/jaydes.png",
+["1.png"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/1.png",
+["2.png"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/2.png",
+["logo.png"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/logo.png",
+["saturation.png"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/saturation.png",
 },
 ["custom"] = {
-["textures.json"] = safeHttp(
-"https://raw.githubusercontent.com/panduh16/juju/main/assets/textures.json"
-),
-["character.rbxm"] = debugRBXM(
-"custom",
-"character.rbxm",
-"https://raw.githubusercontent.com/panduh16/juju/main/assets/character.rbxm"
-),
-["pinksky.rbxm"] = debugRBXM(
-"custom",
-"pinksky.rbxm",
-"https://raw.githubusercontent.com/panduh16/juju/main/assets/pinksky.rbxm"
-),
-["crunch.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/juju.ogg"),
-["scar.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/scar.ogg"),
-["x hit.rbxm"] = debugRBXM(
-"custom",
-"x hit.rbxm",
-"https://raw.githubusercontent.com/panduh16/juju/main/assets/x%20hit.rbxm"
-),
-["blossom aura.rbxm"] = debugRBXM(
-"custom",
-"blossom aura.rbxm",
-"https://raw.githubusercontent.com/panduh16/juju/main/assets/blossom%20aura.rbxm"
-),
-["spam.json"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/spam.json"),
+["textures.json"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/textures.json",
+["character.rbxm"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/character.rbxm",
+["pinksky.rbxm"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/pinksky.rbxm",
+["crunch.ogg"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/juju.ogg",
+["scar.ogg"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/scar.ogg",
+["x hit.rbxm"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/x%20hit.rbxm",
+["blossom aura.rbxm"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/blossom%20aura.rbxm",
+["spam.json"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/spam.json",
 },
 ["themes"] = {
-["default.th"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/default.th"),
+["default.th"] = "https://raw.githubusercontent.com/panduh16/juju/main/assets/default.th",
 },
 ["addons"] = {},
 ["configs"] = {},
 ["data.dat"] = [[{"notifications":true,"theme":"","favorites":[]}]],
 }
+
 if not isfolder(file_path) then
 makefolder(file_path)
 end
@@ -430,16 +409,23 @@ local recursive_check
 
 recursive_check = function(path, array)
 for file, data in array do
-local path = path .. file
+local full_path = path .. file
 local data_type = type(data)
 
 if data_type == "table" then
-if not isfolder(path) then
-makefolder(path)
+if not isfolder(full_path) then
+makefolder(full_path)
 end
-recursive_check(path .. "/", data)
-elseif not isfile(path) then
-writefile(path, type(data) == "function" and data() or data)
+recursive_check(full_path .. "/", data)
+elseif not isfile(full_path) then
+if data_type == "string" and data:sub(1, 4) == "http" then
+local content = fetch(data)
+if content then
+writefile(full_path, content)
+end
+else
+writefile(full_path, data_type == "function" and data() or data)
+end
 end
 end
 end
