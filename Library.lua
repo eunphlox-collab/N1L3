@@ -1,7 +1,3 @@
-repeat
-	task["wait"]()
-until game:IsLoaded()
-
 -- > ( luraph variables )
 
 if not LPH_OBFUSCATED then
@@ -28,13 +24,13 @@ local file_path = getgenv().custom_folder or "juju recode"
 local user_input_service = cloneref(game:GetService("UserInputService"))
 local get_mouse_location = user_input_service["GetMouseLocation"]
 local players_service = cloneref(game:GetService("Players"))
-local local_player = players_service["LocalPlayer"]
-local mouse = local_player:GetMouse()
+local local_player = cloneref(players_service["LocalPlayer"])
+local mouse = cloneref(local_player:GetMouse())
 local tween_service = cloneref(game:GetService("TweenService"))
 local get_value = tween_service["GetValue"]
 local run_service = cloneref(game:GetService("RunService"))
 local http_service = cloneref(game:GetService("HttpService"))
-local workspace = workspace
+local workspace = cloneref(game:GetService("Workspace"))
 local camera = cloneref(workspace["CurrentCamera"])
 local hui = cloneref(gethui())
 
@@ -319,7 +315,7 @@ do
 	do
 		local function safeHttp(url)
 			local ok, res = pcall(function()
-				return game:HttpGet(url)
+				return cloneref(game):HttpGet(url)
 			end)
 			if not ok or not res then
 				warn("Failed to fetch:", url)
