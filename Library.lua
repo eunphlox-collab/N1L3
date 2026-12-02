@@ -1,4 +1,5 @@
 -- > ( luraph variables )
+
 if not LPH_OBFUSCATED then
 LPH_JIT_MAX = function(...)
 return ...
