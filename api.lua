@@ -8,13 +8,11 @@ if not LPH_OBFUSCATED then
   end
   
   
-    local cloneref = cloneref or clonereference or function(instance: any)
-	    return instance
-    end
-    local clonefunction = function(v)
-	    return v
-    end
+    local cloneref = cloneref or function(v) return v end
+    local clonefunction = clonefunction or function(v) return v end
     local env = getgenv and getgenv() or _G
+
+    local game = cloneref(game)
 
     local cloned_game = cloneref(game)
     local TextService = cloneref(game:GetService("TextService"))
