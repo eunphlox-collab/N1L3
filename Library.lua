@@ -1824,7 +1824,15 @@ do
 
 			local backspace = Enum["KeyCode"]["Backspace"]
 			local enter = Enum["KeyCode"]["Return"]
-			local shift = Enum["KeyCode"]["LeftShift"]
+			local lshift = Enum["KeyCode"]["LeftShift"]
+			local rshift = Enum["KeyCode"]["RightShift"]
+			local shift_map = {
+				["1"] = "!", ["2"] = "@", ["3"] = "#", ["4"] = "$", ["5"] = "%",
+				["6"] = "^", ["7"] = "&", ["8"] = "*", ["9"] = "(", ["0"] = ")",
+				["-"] = "_", ["="] = "+", ["["] = "{", ["]"] = "}", ["\\"] = "|",
+				[";"] = ":", ["'"] = "\"", [","] = "<", ["."] = ">", ["/"] = "?",
+				["`"] = "~",
+			}
 
 			context_action_service:BindAction(context_action_typing, function(_, state, input)
 				if state == Enum["UserInputState"]["Begin"] then
@@ -1887,9 +1895,8 @@ do
 								)
 							)
 						then
-							current_input ..= (
-								user_input_service:IsKeyDown(shift) and string["upper"] or string["lower"]
-							)(letter)
+							local is_shift = user_input_service:IsKeyDown(lshift) or user_input_service:IsKeyDown(rshift)
+							current_input ..= is_shift and (shift_map[letter] or string["upper"](letter)) or letter
 						end
 
 						callback(current_input)
