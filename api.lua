@@ -10,7 +10,7 @@ if not LPH_OBFUSCATED then
   
     local cloneref = cloneref or function(v) return v end
     local clonefunction = clonefunction or function(v) return v end
-    local env = getgenv and getgenv() or _G
+    local env = getgenv and getgenv() or getgenv()
 
     local game = cloneref(game)
 
