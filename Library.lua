@@ -578,6 +578,10 @@ do
 				["object"] = object,
 				["children"] = {},
 				["parent"] = false,
+				["clip_parent"] = false,
+				["clip_container"] = false,
+				["is_clip_container"] = properties["is_clip_container"] or false,
+				["no_clip"] = properties["no_clip"] or false,
 				["is_rendering"] = false,
 				["skip"] = class == "Circle",
 				["visible"] = false,
@@ -590,7 +594,9 @@ do
 			properties["ZIndex"] = z_index and z_index + 20 or 20
 
 			for property, value in properties do
-				proxy[property] = value
+				if property ~= "is_clip_container" and property ~= "no_clip" then
+					proxy[property] = value
+				end
 			end
 
 			return proxy
@@ -3739,8 +3745,6 @@ do
 									return
 								end
 							end
-
-							return
 						end
 					end
 				end
