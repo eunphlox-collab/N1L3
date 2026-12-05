@@ -4549,8 +4549,25 @@ do
 				return false
 			end
 
-			new_tab["scroll"][side] = clamp(new_tab["scroll"][side] + (is_up and -0.08 or 0.08), 0, max_scroll)
-			new_tab:update_scroll(side)
+			local next_scroll = clamp(new_tab["scroll"][side] + (is_up and -0.14 or 0.14), 0, max_scroll)
+			if next_scroll == new_tab["scroll"][side] then
+				return
+			end
+
+			new_tab["scroll"][side] = next_scroll
+			for _, sec in new_tab["sections"] do
+				if sec["side"] == side and sec["y_position"] ~= nil then
+					local new_y = sec["y_position"] - next_scroll
+					tween(sec["border"], {
+						tween_position = udim2_new(
+							side == 1 and 0 or 0.5,
+							side == 1 and 0 or 5,
+							new_y,
+							sec["y_position"] ~= 0 and 10 or 0
+						),
+					}, exponential, out, 0.18)
+				end
+			end
 		end)
 
 		return new_tab
