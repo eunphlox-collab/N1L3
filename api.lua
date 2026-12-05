@@ -329,6 +329,8 @@ if not LPH_OBFUSCATED then
             object.Visible = value
         elseif property == "ZIndex" then
             object.ZIndex = value
+        elseif property == "ClipParent" then
+            object.Parent = value and value.__OBJECT or __ROOT
         end
     end
   
@@ -464,6 +466,8 @@ if not LPH_OBFUSCATED then
             self.__OBJECT.Visible = value
         elseif property == "ZIndex" then
             self.__OBJECT.ZIndex = value
+        elseif property == "ClipParent" then
+            self.__OBJECT.Parent = value and value.__OBJECT or __ROOT
         end
     end
   
@@ -583,6 +587,10 @@ if not LPH_OBFUSCATED then
             self.__OBJECT.Visible = value
         elseif property == "ZIndex" then
             self.__OBJECT.ZIndex = value
+        elseif property == "ClipsDescendants" then
+            self.__OBJECT.ClipsDescendants = value
+        elseif property == "ClipParent" then
+            self.__OBJECT.Parent = value and value.__OBJECT or __ROOT
         end
     end
   
@@ -687,9 +695,9 @@ if not LPH_OBFUSCATED then
         elseif property == "Visible" then
             self.__OBJECT.Visible = value
         elseif property == "ZIndex" then
-            object.ZIndex = value
+            self.__OBJECT.ZIndex = value
         elseif property == "ClipParent" then
-            object.Parent = value and value.__OBJECT or __ROOT
+            self.__OBJECT.Parent = value and value.__OBJECT or __ROOT
         end
     end
   
