@@ -19,6 +19,7 @@ if not LPH_OBFUSCATED then
 end
 
 -- > ( global cheat variables )
+local game = cloneref(game)
 
 local file_path = getgenv().custom_folder or "juju recode"
 local user_input_service = cloneref(game:GetService("UserInputService"))
