@@ -457,6 +457,7 @@ if not LPH_OBFUSCATED then
             self.__OBJECT._STROKE.Color = value
         elseif property == "Center" then
             self.__OBJECT.TextXAlignment = value and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+            self.__OBJECT.AnchorPoint = vector2New(value and 0.5 or 0, 0)
         elseif property == "Transparency" then
             local value = clamp(1 - value, 0, 1)
             local object = self.__OBJECT
@@ -482,13 +483,15 @@ if not LPH_OBFUSCATED then
     function Text:_UPDATE_TEXT_BOUNDS()
         local Properties = self.__PROPERTIES
         local TextBoundParams = Drawing2.__TEXT_BOUND_PARAMS
-  
+
         TextBoundParams.Text = Properties.Text
         TextBoundParams.Size = Properties.Size
         TextBoundParams.Font = Properties.Font
         TextBoundParams.Width = huge
-  
-        Properties.TextBounds = GetTextBoundsAsync(TextService, Drawing2.__TEXT_BOUND_PARAMS)
+
+        local bounds = GetTextBoundsAsync(TextService, Drawing2.__TEXT_BOUND_PARAMS)
+        Properties.TextBounds = bounds
+        self.__OBJECT.Size = fromOffset(bounds.X + 4, bounds.Y + 4)
     end
   
     function Text:Remove()
