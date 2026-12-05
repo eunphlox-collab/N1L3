@@ -8796,7 +8796,7 @@ do
 				menu:load_theme(theme)
 			end
 
-			if autoload_config then
+			if autoload_config and menu_references["config_list"] then
 				menu_references["config_list"]:add_icon(autoload_config, autoload)
 			end
 		else
