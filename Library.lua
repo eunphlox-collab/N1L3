@@ -8468,6 +8468,24 @@ do
 					["fake"] = true,
 				},
 			})
+	
+			local set_autoload = config_editor:create_element({
+				["name"] = "set as autoload",
+			}, {
+				["button"] = {
+					["fake"] = true,
+				},
+			})
+
+			local reset_autoload = config_editor:create_element({
+				["name"] = "reset autoload",
+			}, {
+				["button"] = {
+					["fake"] = true,
+				},
+			})
+
+			local autoload_path = file_path .. "/configs/autoload.txt"
 
 			create_connection(config_list["on_selection_change"], function(config)
 				local config = config or "AbbbbAzbbbbA12z"
@@ -8482,6 +8500,7 @@ do
 					load_config:set_visible(false)
 					update_config:set_visible(false)
 					delete_config:set_visible(false)
+					set_autoload:set_visible(false)
 					config_author:set_visible(false)
 
 					config_last_updated:set_visible(false)
@@ -8492,6 +8511,7 @@ do
 					load_config:set_visible(true)
 					update_config:set_visible(true)
 					delete_config:set_visible(true)
+					set_autoload:set_visible(true)
 					refresh_config_list:set_visible(false)
 					config_last_updated:set_visible(true)
 					config_last_updated:set_info("Text", data["date"])
@@ -8598,6 +8618,42 @@ do
 				end
 			end)
 
+            create_connection(set_autoload["on_clicked"], function()
+				local selected_config = config_list["selected"] and config_list["selected"]["name"]
+
+				if selected_config and tostring(selected_config) and #selected_config > 0 then
+					writefile(autoload_path, selected_config)
+					menu["autoload"] = selected_config
+
+					for _, element in next, config_list["elements"] do
+						config_list:remove_icon(element["name"], autoload)
+					end
+					config_list:add_icon(selected_config, autoload)
+
+					menu["new_notification"]("set autoload config to " .. selected_config, 1)
+				end
+			end)
+
+			create_connection(reset_autoload["on_clicked"], function()
+				if isfile(autoload_path) then
+					delfile(autoload_path)
+				end
+
+				if menu["autoload"] then
+					config_list:remove_icon(menu["autoload"], autoload)
+					menu["autoload"] = nil
+				end
+
+				menu["new_notification"]("reset autoload config", 1)
+			end)
+
+			if isfile(autoload_path) then
+				local saved_autoload = readfile(autoload_path):match("^%s*(.-)%s*$")
+				if saved_autoload and #saved_autoload > 0 and isfile(file_path .. "/configs/" .. saved_autoload .. ".cfg") then
+					menu["autoload"] = saved_autoload
+				end
+			end
+
 			for _, config in menu.get_config_list() do
 				config_list:add_item({
 					["text"] = config,
@@ -8615,6 +8671,12 @@ do
 			config_last_updated:set_visible(false)
 			delete_config:set_visible(false)
 			load_config:set_visible(false)
+			set_autoload:set_visible(false)
+
+			if menu["autoload"] then
+				menu["load_config"](menu["autoload"])
+				menu["new_notification"]("autoloaded config " .. menu["autoload"], 1)
+			end
 		end
 	end
 
