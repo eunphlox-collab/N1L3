@@ -4538,6 +4538,49 @@ do
 			end
 		end
 
+		local scroll_loops = { [1] = nil, [2] = nil }
+
+		local start_scroll_loop = function(side)
+			if scroll_loops[side] then
+				return
+			end
+
+			local active = true
+			local fn
+			fn = LPH_NO_VIRTUALIZE(function(dt)
+				if not active then
+					return
+				end
+
+				local current = new_tab["scroll"][side]
+				local target = new_tab["target_scroll"][side]
+				local diff = target - current
+
+				if math["abs"](diff) < 0.0005 then
+					active = false
+					scroll_loops[side] = nil
+					new_tab["scroll"][side] = target
+					new_tab:update_scroll(side)
+					delay(0, function()
+						for i = 1, #heartbeat do
+							if heartbeat[i] == fn then
+								remove(heartbeat, i)
+								break
+							end
+						end
+					end)
+					return
+				end
+
+				local alpha = 1 - math["exp"](-14 * (dt or 0.016))
+				new_tab["scroll"][side] = current + diff * alpha
+				new_tab:update_scroll(side)
+			end)
+
+			scroll_loops[side] = fn
+			heartbeat[#heartbeat + 1] = fn
+		end
+
 		create_scroll_connection(new_tab["frame"], new_tab["frame"], function(is_up)
 			local frame_obj = new_tab["frame"]
 			local mouse_x = get_mouse_location(user_input_service)["X"]
@@ -4548,8 +4591,8 @@ do
 				return false
 			end
 
-			new_tab["scroll"][side] = clamp(new_tab["scroll"][side] + (is_up and -0.08 or 0.08), 0, max_scroll)
-			new_tab:update_scroll(side)
+			new_tab["target_scroll"][side] = clamp(new_tab["target_scroll"][side] + (is_up and -0.14 or 0.14), 0, max_scroll)
+			start_scroll_loop(side)
 		end)
 
 		return new_tab
