@@ -539,6 +539,10 @@ do
 					["object"] = object,
 					["children"] = {},
 					["parent"] = false,
+					["clip_parent"] = false,
+					["clip_container"] = false,
+					["is_clip_container"] = properties["is_clip_container"] or false,
+					["no_clip"] = properties["no_clip"] or false,
 					["is_rendering"] = false,
 					["skip"] = class == "Circle",
 					["visible"] = false,
@@ -556,7 +560,9 @@ do
 				properties["ZIndex"] = z_index and z_index + 20 or 20
 
 				for property, value in properties do
-					proxy[property] = value
+					if property ~= "is_clip_container" and property ~= "no_clip" then
+						proxy[property] = value
+					end
 				end
 
 				return proxy
@@ -597,6 +603,24 @@ do
 		local rawget = rawget
 		local type = type
 
+		local update_proxy_clip
+		update_proxy_clip = LPH_NO_VIRTUALIZE(function(proxy, clip_parent)
+			if rawget(proxy, "no_clip") or rawget(proxy, "is_clip_container") then
+				return
+			end
+
+			proxy["clip_parent"] = clip_parent
+			local object = proxy["object"]
+			if type(object) == "table" and rawget(object, "__OBJECT") then
+				object["ClipParent"] = clip_parent and clip_parent["object"] or nil
+			end
+
+			local children = proxy["children"]
+			for i = 1, #children do
+				update_proxy_clip(children[i], clip_parent)
+			end
+		end)
+
 		local update_proxy_position
 		update_proxy_position = LPH_NO_VIRTUALIZE(function(proxy, position)
 			local parent = rawget(proxy, "parent")
@@ -613,7 +637,8 @@ do
 				)
 			end
 
-			proxy["object"]["Position"] = real_position
+			local clip_parent = rawget(proxy, "clip_parent")
+			proxy["object"]["Position"] = clip_parent and (real_position - clip_parent["real_position"]) or real_position
 			proxy["real_position"] = real_position
 
 			local children = proxy["children"]
@@ -685,6 +710,15 @@ do
 				end
 
 				self["parent"] = value
+
+				local clip_parent = false
+				if value and not rawget(self, "no_clip") and not rawget(self, "is_clip_container") then
+					clip_parent = rawget(value, "clip_container") or rawget(value, "clip_parent") or false
+				end
+				if clip_parent or rawget(self, "clip_parent") then
+					update_proxy_clip(self, clip_parent)
+				end
+
 				update_proxy_position(self, self["position"])
 				update_proxy_visibility(self, self["visible"])
 
@@ -3339,6 +3373,16 @@ do
 		tween(actives["panel"]["search_text"], { Color = menu["colors"]["active_text"] }, circular, out, 0.15)
 	end
 
+	local is_in_clip = function(object, mx, my)
+		local cp = rawget(object, "clip_parent")
+		if not cp then
+			return true
+		end
+		local pos = cp["real_position"]
+		local size = cp["real_size"]
+		return mx > pos["X"] and mx < pos["X"] + size["X"] and my > pos["Y"] and my < pos["Y"] + size["Y"]
+	end
+
 	local handle_click = LPH_JIT_MAX(function(_, state, input)
 		if moving then
 			moving:Disconnect()
@@ -3492,7 +3536,7 @@ do
 		then
 			if not connections then
 				for object, connections in click_connections do
-					if not object["is_rendering"] then
+					if not object["is_rendering"] or not is_in_clip(object, mouse_position_x, mouse_position_y) then
 						continue
 					end
 
@@ -3691,7 +3735,9 @@ do
 							)
 						then
 							for i = 1, #data do
-								data[i](is_up)
+								if data[i](is_up) ~= false then
+									return
+								end
 							end
 
 							return
@@ -3728,7 +3774,7 @@ do
 		then
 			if not connections then
 				for object, connections in hover_connections do
-					if not object["is_rendering"] then
+					if not object["is_rendering"] or not is_in_clip(object, mouse_position_x, mouse_position_y) then
 						continue
 					end
 
@@ -3900,7 +3946,7 @@ do
 			)
 		then
 			for object, connections in right_click_connections do
-				if not object["is_rendering"] then
+				if not object["is_rendering"] or not is_in_clip(object, mouse_position_x, mouse_position_y) then
 					continue
 				end
 
@@ -4395,10 +4441,28 @@ do
 				["Visible"] = false,
 			}),
 			["sections"] = {},
+			["scroll"] = { [1] = 0, [2] = 0 },
+			["max_y"] = { [1] = 0, [2] = 0 },
 			["position"] = position,
 			["group"] = self,
 			["name"] = name,
 		}
+
+		local clip_frame = drawing_proxy["new"]("Square", {
+			["Parent"] = new_tab["frame"],
+			["Position"] = udim2_new(0, 0, 0, -8),
+			["Size"] = udim2_new(1, 0, 1, 8),
+			["Filled"] = true,
+			["Transparency"] = 0,
+			["ZIndex"] = 2,
+			["Visible"] = true,
+			["is_clip_container"] = true,
+		})
+		if type(clip_frame["object"]) == "table" and rawget(clip_frame["object"], "__OBJECT") then
+			clip_frame["object"]["ClipsDescendants"] = true
+		end
+		new_tab["frame"]["clip_container"] = clip_frame
+		new_tab["clip_frame"] = clip_frame
 
 		new_tab["destroy"] = function(self)
 			if not self or not self["text"] then
@@ -4406,6 +4470,7 @@ do
 				return
 			end
 			self["text"]:Destroy()
+			self["clip_frame"]:Destroy()
 			self["frame"]:Destroy()
 			for _, section in self["sections"] do
 				section:destroy()
@@ -4453,6 +4518,35 @@ do
 		if is_group_visible then
 			menu.update_layout()
 		end
+
+		new_tab["update_scroll"] = function(self, side)
+			local scroll = self["scroll"][side]
+			for _, sec in self["sections"] do
+				if sec["side"] == side and sec["y_position"] ~= nil then
+					local new_y = sec["y_position"] - scroll
+					sec["border"]["Position"] = udim2_new(
+						side == 1 and 0 or 0.5,
+						side == 1 and 0 or 5,
+						new_y,
+						sec["y_position"] ~= 0 and 10 or 0
+					)
+				end
+			end
+		end
+
+		create_scroll_connection(new_tab["frame"], new_tab["frame"], function(is_up)
+			local frame_obj = new_tab["frame"]
+			local mouse_x = get_mouse_location(user_input_service)["X"]
+			local side = mouse_x < (frame_obj["real_position"]["X"] + frame_obj["real_size"]["X"] * 0.5) and 1 or 2
+			local max_scroll = math["max"](0, new_tab["max_y"][side] - 1)
+
+			if max_scroll <= 0 then
+				return false
+			end
+
+			new_tab["scroll"][side] = clamp(new_tab["scroll"][side] + (is_up and -0.08 or 0.08), 0, max_scroll)
+			new_tab:update_scroll(side)
+		end)
 
 		return new_tab
 	end
@@ -4534,17 +4628,18 @@ do
 			return nil
 		end
 
+		local tab_frame = tab["frame"]
+		local y_position = y_position or 0
+
 		local new_section = setmetatable({
 			["tab"] = tab,
 			["name"] = name,
 			["side"] = side,
 			["size"] = size,
+			["y_position"] = y_position,
 			["total_y_size"] = 10,
 			["elements"] = {},
 		}, section)
-
-		local tab_frame = tab["frame"]
-		local y_position = y_position or 0
 
 		local section_border = drawing_proxy["new"]("Image", {
 			["Parent"] = tab_frame,
@@ -4622,6 +4717,13 @@ do
 		new_section["holder"] = element_holder
 
 		tab["sections"][name] = new_section
+
+		local end_y = y_position + size
+		if end_y > tab["max_y"][side] then
+			tab["max_y"][side] = end_y
+		end
+
+		tab:update_scroll(side)
 
 		return new_section
 	end
@@ -6215,6 +6317,7 @@ do
 			["Data"] = pixel_image_data,
 			["ZIndex"] = 500,
 			["Visible"] = false,
+			["no_clip"] = true,
 		})
 		local section_inside = drawing_proxy["new"]("Image", {
 			["Parent"] = section_border,
