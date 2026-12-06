@@ -31,7 +31,6 @@ local tween_service = cloneref(game:GetService("TweenService"))
 local get_value = tween_service["GetValue"]
 local run_service = cloneref(game:GetService("RunService"))
 local http_service = cloneref(game:GetService("HttpService"))
-local lighting = cloneref(game:GetService("Lighting"))
 local workspace = cloneref(game:GetService("Workspace"))
 local camera = cloneref(workspace["CurrentCamera"])
 local hui = cloneref(gethui())
@@ -505,8 +504,6 @@ do
 	local close_context = nil
 	local menu_open = true
 	local menu_tick = clock()
-	local saved_mouse_icon = nil
-	local saved_mouse_behavior = nil
 	local pop_menu = nil
 	local old_text = ""
 	local searching = nil
@@ -760,20 +757,23 @@ do
 
 	-- > ( menu creation )
 
-	local menu_blur = cloneref(create_instance("BlurEffect", {
-		["Size"] = 0,
-		["Enabled"] = false,
-		["Parent"] = lighting,
-	}))
+	local ui_state = {
+		["blur"] = cloneref(create_instance("BlurEffect", {
+			["Size"] = 0,
+			["Enabled"] = false,
+			["Parent"] = cloneref(game:GetService("Lighting")),
+		})),
+		["blocker_gui"] = cloneref(create_instance("ScreenGui", {
+			["IgnoreGuiInset"] = true,
+			["DisplayOrder"] = 9,
+			["ResetOnSpawn"] = false,
+			["Parent"] = hui,
+		})),
+		["saved_mouse_icon"] = nil,
+		["saved_mouse_behavior"] = nil,
+	}
 
-	local blocker_gui = cloneref(create_instance("ScreenGui", {
-		["IgnoreGuiInset"] = true,
-		["DisplayOrder"] = 9,
-		["ResetOnSpawn"] = false,
-		["Parent"] = hui,
-	}))
-
-	local blocker_button = cloneref(create_instance("TextButton", {
+	ui_state["blocker_button"] = cloneref(create_instance("TextButton", {
 		["Size"] = udim2_new(1, 0, 1, 0),
 		["Position"] = udim2_new(0, 0, 0, 0),
 		["BackgroundTransparency"] = 1,
@@ -782,7 +782,7 @@ do
 		["Active"] = true,
 		["Modal"] = true,
 		["Visible"] = false,
-		["Parent"] = blocker_gui,
+		["Parent"] = ui_state["blocker_gui"],
 	}))
 	
 	local cursor = drawing_proxy["new"]("Image", {
@@ -4184,32 +4184,32 @@ do
 		menu_tick = old_tick
 
 		if not menu_open then
-			blocker_button["Visible"] = false
+			ui_state["blocker_button"]["Visible"] = false
 			context_action_service:UnbindAction(context_action_click)
 			context_action_service:UnbindAction(context_action_scroll)
 
 			if a or not menu["ui_blur"] then
-				menu_blur["Size"] = 0
-				menu_blur["Enabled"] = false
+				ui_state["blur"]["Size"] = 0
+				ui_state["blur"]["Enabled"] = false
 			else
-				tween(menu_blur, { Size = 0 }, exponential, out, 0.18)
+				tween(ui_state["blur"], { Size = 0 }, exponential, out, 0.18)
 			end
 
 			delay(0.18, function()
 				if old_tick == menu_tick then
 					frame["Visible"] = false
 					inside["Visible"] = false
-					menu_blur["Enabled"] = false
+					ui_state["blur"]["Enabled"] = false
 				end
 			end)
 		else
-			blocker_button["Visible"] = true
+			ui_state["blocker_button"]["Visible"] = true
 			if menu["ui_blur"] then
-				menu_blur["Enabled"] = true
-				tween(menu_blur, { Size = 15 }, exponential, out, 0.18)
+				ui_state["blur"]["Enabled"] = true
+				tween(ui_state["blur"], { Size = 15 }, exponential, out, 0.18)
 			else
-				menu_blur["Size"] = 0
-				menu_blur["Enabled"] = false
+				ui_state["blur"]["Size"] = 0
+				ui_state["blur"]["Enabled"] = false
 			end
 
 			context_action_service:BindAction(
@@ -7680,22 +7680,22 @@ do
 
 				if menu_open then
 					if bool then
-						menu_blur["Enabled"] = true
-						tween(menu_blur, { Size = 10 }, exponential, out, 0.18)
+						ui_state["blur"]["Enabled"] = true
+						tween(ui_state["blur"], { Size = 15 }, exponential, out, 0.18)
 					else
-						tween(menu_blur, { Size = 0 }, exponential, out, 0.18)
+						tween(ui_state["blur"], { Size = 0 }, exponential, out, 0.18)
 						delay(0.18, function()
 							if not menu["ui_blur"] or not menu_open then
-								menu_blur["Enabled"] = false
+								ui_state["blur"]["Enabled"] = false
 							end
 						end)
 					end
 				else
-					menu_blur["Size"] = 0
-					menu_blur["Enabled"] = false
+					ui_state["blur"]["Size"] = 0
+					ui_state["blur"]["Enabled"] = false
 				end
 			end)
-
+			
 			settings_section:create_element({
 				["name"] = "custom kick screen",
 			}, {
@@ -9006,19 +9006,19 @@ do
 			context_action_service:UnbindCoreAction(context_action_typing_core)
 			context_action_service:UnbindAction(context_action_scroll)
 
-			if menu_blur then
-				menu_blur:Destroy()
+			if ui_state["blur"] then
+				ui_state["blur"]:Destroy()
 			end
-			if blocker_gui then
-				blocker_gui:Destroy()
+			if ui_state["blocker_gui"] then
+				ui_state["blocker_gui"]:Destroy()
 			end
-			if saved_mouse_icon ~= nil then
-				user_input_service["MouseIconEnabled"] = saved_mouse_icon
-				saved_mouse_icon = nil
+			if ui_state["saved_mouse_icon"] ~= nil then
+				user_input_service["MouseIconEnabled"] = ui_state["saved_mouse_icon"]
+				ui_state["saved_mouse_icon"] = nil
 			end
-			if saved_mouse_behavior ~= nil then
-				user_input_service["MouseBehavior"] = saved_mouse_behavior
-				saved_mouse_behavior = nil
+			if ui_state["saved_mouse_behavior"] ~= nil then
+				user_input_service["MouseBehavior"] = ui_state["saved_mouse_behavior"]
+				ui_state["saved_mouse_behavior"] = nil
 			end
 
 			env["getrawmetatable"] = real
@@ -9035,7 +9035,7 @@ do
 		create_connection(
 			run_service["Heartbeat"],
 			LPH_NO_VIRTUALIZE(function(dt)
-				if menu_open and saved_mouse_icon ~= nil then
+				if menu_open and ui_state["saved_mouse_icon"] ~= nil then
 					if user_input_service["MouseIconEnabled"] then
 						user_input_service["MouseIconEnabled"] = false
 					end
@@ -9056,39 +9056,29 @@ do
 		end)
 
 		if s and data then
-			local notifications = data["notifications"]
-			local autoload_config = data["autoload"]
-			local favorites = data["favorites"]
-			local theme = data["theme"]
-			local hide_on_load = data["hide_on_load"]
-			local ui_blur = data["ui_blur"]
-			if ui_blur == nil then
-				ui_blur = true
-			end
-
-			menu["hide_on_load"] = hide_on_load
-			menu["ui_blur"] = ui_blur
+			menu["hide_on_load"] = data["hide_on_load"] or false
+			menu["ui_blur"] = data["ui_blur"] == nil and true or data["ui_blur"]
 
 			pop_menu(true)
 
-			if not hide_on_load then
+			if not menu["hide_on_load"] then
 				pop_menu()
 			end
 
-			menu["theme"] = theme or ""
-			menu["favorites"] = favorites or {}
-			menu["autoload"] = autoload_config or nil
-			do_notifications = notifications or notifications == nil or false
+			menu["theme"] = data["theme"] or ""
+			menu["favorites"] = data["favorites"] or {}
+			menu["autoload"] = data["autoload"] or nil
+			do_notifications = data["notifications"] or data["notifications"] == nil or false
 			menu_references["notifications"]:set_toggle(do_notifications)
-			menu_references["hide_on_load"]:set_toggle(hide_on_load)
-			menu_references["ui_blur"]:set_toggle(ui_blur)
+			menu_references["hide_on_load"]:set_toggle(menu["hide_on_load"])
+			menu_references["ui_blur"]:set_toggle(menu["ui_blur"])
 
-			if theme then
-				menu:load_theme(theme)
+			if data["theme"] then
+				menu:load_theme(data["theme"])
 			end
 
-			if autoload_config and menu_references["config_list"] then
-				menu_references["config_list"]:add_icon(autoload_config, autoload)
+			if data["autoload"] and menu_references["config_list"] then
+				menu_references["config_list"]:add_icon(data["autoload"], autoload)
 			end
 		else
 			writefile(
