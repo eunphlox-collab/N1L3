@@ -4549,6 +4549,26 @@ do
 				return false
 			end
 
+			if actives["dropdown"] then
+				close_dropdown(actives["dropdown"])
+			end
+			if actives["colorpicker"] then
+				if moving then
+					moving:Disconnect()
+					moving = nil
+				end
+				close_colorpicker(actives["colorpicker"])
+			end
+			if actives["keybind"] then
+				close_keybind(actives["keybind"])
+			end
+			if actives["context"] then
+				close_context(actives["context"])
+			end
+			if actives["settings"] then
+				close_settings(actives["settings"])
+			end
+
 			local next_scroll = clamp(new_tab["scroll"][side] + (is_up and -0.14 or 0.14), 0, max_scroll)
 			if next_scroll == new_tab["scroll"][side] then
 				return
