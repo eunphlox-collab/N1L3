@@ -303,6 +303,7 @@ local menu = {
 	groups = {},
 	favorites = {},
 	autoload = nil,
+	ui_blur = true,
 	initial_base_offset = 75,
 	ordered_groups = {},
 	theme = "",
@@ -504,6 +505,8 @@ do
 	local close_context = nil
 	local menu_open = true
 	local menu_tick = clock()
+	local saved_mouse_icon = nil
+	local saved_mouse_behavior = nil
 	local pop_menu = nil
 	local old_text = ""
 	local searching = nil
@@ -777,10 +780,11 @@ do
 		["Text"] = "",
 		["AutoButtonColor"] = false,
 		["Active"] = true,
+		["Modal"] = true,
 		["Visible"] = false,
 		["Parent"] = blocker_gui,
 	}))
-
+	
 	local cursor = drawing_proxy["new"]("Image", {
 		["Position"] = menu_position,
 		["Size"] = udim2_new(0, 24, 0, 24),
@@ -1815,6 +1819,7 @@ do
 					["favorites"] = menu["favorites"],
 					["theme"] = menu["theme"],
 					["hide_on_load"] = menu["hide_on_load"],
+					["ui_blur"] = menu["ui_blur"],
 					["autoload"] = menu["autoload"],
 				})
 			)
@@ -3784,6 +3789,7 @@ do
 
 		cursor["Position"] = udim2_new(0, mouse_position["X"], 0, mouse_position["Y"])
 		user_input_service["MouseIconEnabled"] = false
+		user_input_service["MouseBehavior"] = Enum["MouseBehavior"]["Default"]
 
 		local connections = searching and hover_connections[search_out]
 			or actives["colorpicker"] and hover_connections[colorpicker_border]
@@ -4092,7 +4098,21 @@ do
 		tween(cursor, transparency, exponential, out, 0.18)
 
 		local mouse_position = get_mouse_location(user_input_service)
-		user_input_service["MouseIconEnabled"] = not menu_open
+		if menu_open then
+			saved_mouse_icon = user_input_service["MouseIconEnabled"]
+			saved_mouse_behavior = user_input_service["MouseBehavior"]
+			user_input_service["MouseIconEnabled"] = false
+			user_input_service["MouseBehavior"] = Enum["MouseBehavior"]["Default"]
+		elseif not a then
+			if saved_mouse_icon ~= nil then
+				user_input_service["MouseIconEnabled"] = saved_mouse_icon
+				saved_mouse_icon = nil
+			end
+			if saved_mouse_behavior ~= nil then
+				user_input_service["MouseBehavior"] = saved_mouse_behavior
+				saved_mouse_behavior = nil
+			end
+		end
 		cursor["Position"] = udim2_new(0, mouse_position["X"], 0, mouse_position["Y"])
 
 		frame["Visible"] = not a
@@ -4168,7 +4188,7 @@ do
 			context_action_service:UnbindAction(context_action_click)
 			context_action_service:UnbindAction(context_action_scroll)
 
-			if a then
+			if a or not menu["ui_blur"] then
 				menu_blur["Size"] = 0
 				menu_blur["Enabled"] = false
 			else
@@ -4184,8 +4204,13 @@ do
 			end)
 		else
 			blocker_button["Visible"] = true
-			menu_blur["Enabled"] = true
-			tween(menu_blur, { Size = 10 }, exponential, out, 0.18)
+			if menu["ui_blur"] then
+				menu_blur["Enabled"] = true
+				tween(menu_blur, { Size = 15 }, exponential, out, 0.18)
+			else
+				menu_blur["Size"] = 0
+				menu_blur["Enabled"] = false
+			end
 
 			context_action_service:BindAction(
 				context_action_scroll,
@@ -7630,6 +7655,15 @@ do
 				},
 			})
 
+			menu_references["ui_blur"] = settings_section:create_element({
+				["name"] = "ui blur",
+			}, {
+				["toggle"] = {
+					["default"] = true,
+					["flag"] = "!ui_blur",
+				},
+			})
+
 			create_connection(menu_references["notifications"]["on_toggle_change"], function(bool)
 				do_notifications = bool
 				menu["saved"] = true
@@ -7638,6 +7672,28 @@ do
 			create_connection(menu_references["hide_on_load"]["on_toggle_change"], function(bool)
 				menu["hide_on_load"] = bool
 				menu["saved"] = true
+			end)
+
+			create_connection(menu_references["ui_blur"]["on_toggle_change"], function(bool)
+				menu["ui_blur"] = bool
+				menu["saved"] = true
+
+				if menu_open then
+					if bool then
+						menu_blur["Enabled"] = true
+						tween(menu_blur, { Size = 10 }, exponential, out, 0.18)
+					else
+						tween(menu_blur, { Size = 0 }, exponential, out, 0.18)
+						delay(0.18, function()
+							if not menu["ui_blur"] or not menu_open then
+								menu_blur["Enabled"] = false
+							end
+						end)
+					end
+				else
+					menu_blur["Size"] = 0
+					menu_blur["Enabled"] = false
+				end
 			end)
 
 			settings_section:create_element({
@@ -8956,6 +9012,14 @@ do
 			if blocker_gui then
 				blocker_gui:Destroy()
 			end
+			if saved_mouse_icon ~= nil then
+				user_input_service["MouseIconEnabled"] = saved_mouse_icon
+				saved_mouse_icon = nil
+			end
+			if saved_mouse_behavior ~= nil then
+				user_input_service["MouseBehavior"] = saved_mouse_behavior
+				saved_mouse_behavior = nil
+			end
 
 			env["getrawmetatable"] = real
 
@@ -8971,6 +9035,14 @@ do
 		create_connection(
 			run_service["Heartbeat"],
 			LPH_NO_VIRTUALIZE(function(dt)
+				if menu_open and saved_mouse_icon ~= nil then
+					if user_input_service["MouseIconEnabled"] then
+						user_input_service["MouseIconEnabled"] = false
+					end
+					if user_input_service["MouseBehavior"] ~= Enum["MouseBehavior"]["Default"] then
+						user_input_service["MouseBehavior"] = Enum["MouseBehavior"]["Default"]
+					end
+				end
 				for i = 1, #heartbeat do
 					spawn(heartbeat[i], dt)
 				end
@@ -8989,8 +9061,13 @@ do
 			local favorites = data["favorites"]
 			local theme = data["theme"]
 			local hide_on_load = data["hide_on_load"]
+			local ui_blur = data["ui_blur"]
+			if ui_blur == nil then
+				ui_blur = true
+			end
 
 			menu["hide_on_load"] = hide_on_load
+			menu["ui_blur"] = ui_blur
 
 			pop_menu(true)
 
@@ -9004,6 +9081,7 @@ do
 			do_notifications = notifications or notifications == nil or false
 			menu_references["notifications"]:set_toggle(do_notifications)
 			menu_references["hide_on_load"]:set_toggle(hide_on_load)
+			menu_references["ui_blur"]:set_toggle(ui_blur)
 
 			if theme then
 				menu:load_theme(theme)
@@ -9019,6 +9097,7 @@ do
 					["notifications"] = do_notifications,
 					["favorites"] = {},
 					["hide_on_load"] = false,
+					["ui_blur"] = true,
 					["theme"] = "",
 				})
 			)
