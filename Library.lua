@@ -31,6 +31,7 @@ local tween_service = cloneref(game:GetService("TweenService"))
 local get_value = tween_service["GetValue"]
 local run_service = cloneref(game:GetService("RunService"))
 local http_service = cloneref(game:GetService("HttpService"))
+local lighting = cloneref(game:GetService("Lighting"))
 local workspace = cloneref(game:GetService("Workspace"))
 local camera = cloneref(workspace["CurrentCamera"])
 local hui = cloneref(gethui())
@@ -755,6 +756,30 @@ do
 	end
 
 	-- > ( menu creation )
+
+	local menu_blur = cloneref(create_instance("BlurEffect", {
+		["Size"] = 0,
+		["Enabled"] = false,
+		["Parent"] = lighting,
+	}))
+
+	local blocker_gui = cloneref(create_instance("ScreenGui", {
+		["IgnoreGuiInset"] = true,
+		["DisplayOrder"] = 9,
+		["ResetOnSpawn"] = false,
+		["Parent"] = hui,
+	}))
+
+	local blocker_button = cloneref(create_instance("TextButton", {
+		["Size"] = udim2_new(1, 0, 1, 0),
+		["Position"] = udim2_new(0, 0, 0, 0),
+		["BackgroundTransparency"] = 1,
+		["Text"] = "",
+		["AutoButtonColor"] = false,
+		["Active"] = true,
+		["Visible"] = false,
+		["Parent"] = blocker_gui,
+	}))
 
 	local cursor = drawing_proxy["new"]("Image", {
 		["Position"] = menu_position,
@@ -4135,34 +4160,42 @@ do
 			end
 		end
 
-		context_action_service:BindAction(
-			context_action_click,
-			handle_click,
-			false,
-			Enum["UserInputType"]["MouseButton1"],
-			Enum["UserInputType"]["Touch"]
-		)
-		context_action_service:BindAction(
-			context_action_scroll,
-			handle_scroll,
-			false,
-			Enum["UserInputType"]["MouseWheel"]
-		)
-
 		local old_tick = clock()
 		menu_tick = old_tick
 
 		if not menu_open then
+			blocker_button["Visible"] = false
 			context_action_service:UnbindAction(context_action_click)
 			context_action_service:UnbindAction(context_action_scroll)
 
-			delay(0.17, function()
+			if a then
+				menu_blur["Size"] = 0
+				menu_blur["Enabled"] = false
+			else
+				tween(menu_blur, { Size = 0 }, exponential, out, 0.18)
+			end
+
+			delay(0.18, function()
 				if old_tick == menu_tick then
 					frame["Visible"] = false
 					inside["Visible"] = false
+					menu_blur["Enabled"] = false
 				end
 			end)
 		else
+			blocker_button["Visible"] = true
+			menu_blur["Enabled"] = true
+			tween(menu_blur, { Size = 10 }, exponential, out, 0.18)
+
+			context_action_service:BindAction(
+				context_action_scroll,
+				function()
+					return Enum["ContextActionResult"]["Sink"]
+				end,
+				false,
+				Enum["UserInputType"]["MouseWheel"]
+			)
+
 			hovering = create_connection(mouse["Move"], handle_hover)
 		end
 	end)
@@ -4171,6 +4204,17 @@ do
 		user_input_service["InputBegan"],
 		LPH_NO_VIRTUALIZE(function(input, gpe)
 			local user_input_type = input["UserInputType"]
+
+			if menu_open and not actives["binding"] then
+				if
+					user_input_type == Enum["UserInputType"]["MouseButton1"]
+					or user_input_type == Enum["UserInputType"]["Touch"]
+				then
+					handle_click(nil, Enum["UserInputState"]["Begin"], input)
+				elseif user_input_type == Enum["UserInputType"]["MouseButton2"] then
+					handle_right_click(nil, input)
+				end
+			end
 
 			if not gpe then
 				for element, keybind in keybind_data do
@@ -4187,10 +4231,6 @@ do
 						end
 					end
 				end
-
-				if menu_open and user_input_type == Enum["UserInputType"]["MouseButton2"] then
-					handle_right_click(nil, input)
-				end
 			end
 		end)
 	)
@@ -4198,10 +4238,22 @@ do
 	create_connection(
 		user_input_service["InputEnded"],
 		LPH_NO_VIRTUALIZE(function(input, gpe)
+			local user_input_type = input["UserInputType"]
+
+			if
+				menu_open
+				and (
+					user_input_type == Enum["UserInputType"]["MouseButton1"]
+					or user_input_type == Enum["UserInputType"]["Touch"]
+				)
+			then
+				handle_click(nil, Enum["UserInputState"]["End"], input)
+			end
+
 			if not gpe then
 				for _, keybind in keybind_data do
 					local key = keybind["key"]
-					local is_key = input["UserInputType"] == key or input["KeyCode"] == key
+					local is_key = user_input_type == key or input["KeyCode"] == key
 
 					if is_key then
 						local method = keybind["method"]
@@ -4212,6 +4264,15 @@ do
 						end
 					end
 				end
+			end
+		end)
+	)
+
+	create_connection(
+		user_input_service["InputChanged"],
+		LPH_NO_VIRTUALIZE(function(input)
+			if menu_open and input["UserInputType"] == Enum["UserInputType"]["MouseWheel"] then
+				handle_scroll(nil, Enum["UserInputState"]["Change"], input)
 			end
 		end)
 	)
@@ -8888,6 +8949,13 @@ do
 			context_action_service:UnbindAction(context_action_typing)
 			context_action_service:UnbindCoreAction(context_action_typing_core)
 			context_action_service:UnbindAction(context_action_scroll)
+
+			if menu_blur then
+				menu_blur:Destroy()
+			end
+			if blocker_gui then
+				blocker_gui:Destroy()
+			end
 
 			env["getrawmetatable"] = real
 
