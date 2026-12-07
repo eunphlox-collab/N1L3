@@ -6558,13 +6558,18 @@ do
 		section:recalculate_size()
 	end
 
-	function element:set_visible(visible, old)
+	function element:set_visible(visible, old, no_recalc)
 		if not old then
 			self["old_visible"] = visible
 		end
+		if self["visible"] == visible then
+			return
+		end
 		self["visible"] = visible
 		self["frame"]["Visible"] = visible
-		self["section"]:recalculate_size()
+		if not no_recalc then
+			self["section"]:recalculate_size()
+		end
 	end
 
 	function section:create_element(info, elements, fake)
@@ -6905,56 +6910,59 @@ do
 		-- >> ( config system )
 
 		local function to_base64(input)
+			if base64_encode then
+				return base64_encode(input)
+			end
+
 			local charset = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-			local encoded = ""
-			local padding = 0
-
-			while #input % 3 ~= 0 do
-				input = input .. "\0"
-				padding = padding + 1
+			local padding = (3 - (#input % 3)) % 3
+			if padding > 0 then
+				input = input .. string["rep"]("\0", padding)
 			end
 
-			for i = 1, #input, 3 do
-				local a, b, c = string["byte"](input, i, i + 2)
-				local n = a * 2 ^ 16 + (b or 0) * 2 ^ 8 + (c or 0)
-				encoded = encoded
-					.. string["sub"](charset, math.floor(n / 2 ^ 18) % 64 + 1, math.floor(n / 2 ^ 18) % 64 + 1)
-				encoded = encoded
-					.. string["sub"](charset, math.floor(n / 2 ^ 12) % 64 + 1, math.floor(n / 2 ^ 12) % 64 + 1)
-				encoded = encoded
-					.. string["sub"](charset, math.floor(n / 2 ^ 6) % 64 + 1, math.floor(n / 2 ^ 6) % 64 + 1)
-				encoded = encoded .. string["sub"](charset, n % 64 + 1, n % 64 + 1)
+			local len = #input
+			local out = table.create((len / 3) * 4)
+			local idx = 0
+			local byte = string["byte"]
+			local sub = string["sub"]
+
+			for i = 1, len, 3 do
+				local a, b, c = byte(input, i, i + 2)
+				local n = a * 65536 + (b or 0) * 256 + (c or 0)
+				local i1 = floor(n / 262144) % 64 + 1
+				local i2 = floor(n / 4096) % 64 + 1
+				local i3 = floor(n / 64) % 64 + 1
+				local i4 = n % 64 + 1
+				out[idx + 1] = sub(charset, i1, i1)
+				out[idx + 2] = sub(charset, i2, i2)
+				out[idx + 3] = sub(charset, i3, i3)
+				out[idx + 4] = sub(charset, i4, i4)
+				idx += 4
 			end
 
-			return string["sub"](encoded, 1, #encoded - padding) .. string["rep"]("=", padding)
+			local encoded = table.concat(out)
+			return padding > 0 and (sub(encoded, 1, #encoded - padding) .. string["rep"]("=", padding)) or encoded
 		end
 
 		local function from_base64(input)
-			local charset = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-			local decoded = ""
-			input = string["gsub"](input, "=", "")
-
-			for i = 1, #input, 4 do
-				local a, b, c, d =
-					string["find"](charset, string["sub"](input, i, i)) - 1,
-					string["find"](charset, string["sub"](input, i + 1, i + 1)) - 1,
-					string["find"](charset, string["sub"](input, i + 2, i + 2)) - 1 or 0,
-					string["find"](charset, string["sub"](input, i + 3, i + 3)) - 1 or 0
-				local n = a * 2 ^ 18 + b * 2 ^ 12 + c * 2 ^ 6 + d
-				decoded = decoded .. string["char"](math.floor(n / 2 ^ 16) % 256)
-				decoded = decoded .. string["char"](math.floor(n / 2 ^ 8) % 256)
-				decoded = decoded .. string["char"](n % 256)
-			end
-
-			return string["gsub"](decoded, "%z", "")
+			return string["gsub"](base64_decode(input), "%z", "")
 		end
 
 		local function xor_crypt(input, key)
-			local output = {}
-			for i = 1, #input do
-				local key_byte = string["byte"](key, (i - 1) % #key + 1)
-				local xored = bit32["bxor"](string["byte"](input, i), key_byte)
-				table.insert(output, string["char"](xored))
+			local len = #input
+			local key_len = #key
+			local key_bytes = table.create(key_len)
+			local byte = string["byte"]
+			local char = string["char"]
+			local bxor = bit32["bxor"]
+
+			for i = 1, key_len do
+				key_bytes[i] = byte(key, i)
+			end
+
+			local output = table.create(len)
+			for i = 1, len do
+				output[i] = char(bxor(byte(input, i), key_bytes[(i - 1) % key_len + 1]))
 			end
 			return table.concat(output)
 		end
@@ -8763,65 +8771,97 @@ do
 			})
 
 			local autoload_path = file_path .. "/configs/autoload.txt"
+			local config_cache = {}
+			local author_cache = {}
+			local selection_id = 0
 
 			create_connection(config_list["on_selection_change"], function(config)
-				local config = config or "AbbbbAzbbbbA12z"
-				local path = file_path .. "/configs/" .. config .. ".cfg"
+				selection_id += 1
+				local current_id = selection_id
 				local data = nil
-				if isfile(path) then
-					data = menu["get_config_data"](readfile(path))
-				end
-				if not data then
-					config_name:set_visible(true)
-					create_config:set_visible(true)
-					load_config:set_visible(false)
-					update_config:set_visible(false)
-					delete_config:set_visible(false)
-					set_autoload:set_visible(false)
-					config_author:set_visible(false)
 
-					config_last_updated:set_visible(false)
-					refresh_config_list:set_visible(true)
+				if config then
+					data = config_cache[config]
+					if data == nil then
+						local path = file_path .. "/configs/" .. config .. ".cfg"
+						if isfile(path) then
+							local decoded = menu["get_config_data"](readfile(path))
+							if decoded then
+								data = {
+									["date"] = decoded["date"],
+									["author"] = decoded["author"],
+								}
+								config_cache[config] = data
+							end
+						end
+					end
+				end
+
+				if not data then
+					config_name:set_visible(true, nil, true)
+					create_config:set_visible(true, nil, true)
+					load_config:set_visible(false, nil, true)
+					update_config:set_visible(false, nil, true)
+					delete_config:set_visible(false, nil, true)
+					set_autoload:set_visible(false, nil, true)
+					refresh_config_list:set_visible(true, nil, true)
+					config_editor:recalculate_size()
+
+					config_author:set_visible(false, nil, true)
+					config_last_updated:set_visible(false, nil, true)
+					config_info:recalculate_size()
 				else
-					config_name:set_visible(false)
-					create_config:set_visible(false)
-					load_config:set_visible(true)
-					update_config:set_visible(true)
-					delete_config:set_visible(true)
-					set_autoload:set_visible(true)
-					refresh_config_list:set_visible(false)
-					config_last_updated:set_visible(true)
-					config_last_updated:set_info("Text", data["date"])
+					config_name:set_visible(false, nil, true)
+					create_config:set_visible(false, nil, true)
+					load_config:set_visible(true, nil, true)
+					update_config:set_visible(true, nil, true)
+					delete_config:set_visible(true, nil, true)
+					set_autoload:set_visible(true, nil, true)
+					refresh_config_list:set_visible(false, nil, true)
+					config_editor:recalculate_size()
+
+					config_last_updated:set_visible(true, nil, true)
+					config_last_updated:set_info("Text", data["date"] or "")
 
 					local author = data["author"]
-					local username = nil
-
 					if author and tonumber(author) then
-						local s, data = pcall(function()
-							local body = request({
-								["Url"] = "https://discord-lookup-api-pied.vercel.app/v1/user/" .. author,
-								["Method"] = "GET",
-								["Headers"] = {
-									["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-									["Accept"] = "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8",
-									["Accept-Language"] = "en-US,en;q=0.9",
-									["Connection"] = "keep-alive",
-									["Referer"] = "https://www.google.com/",
-									["DNT"] = "1",
-									["Upgrade-Insecure-Requests"] = "1",
-								},
-							})
+						local cached_name = author_cache[author]
+						config_author:set_visible(true, nil, true)
+						config_author:set_info("Text", cached_name or "loading...")
+						config_info:recalculate_size()
 
-							if body and body["StatusCode"] == 200 then
-								return http_service:JSONDecode(body["Body"])
-							end
-						end)
-						username = (s and data) and "@" .. data["username"] or "failed to fetch"
-						config_author:set_visible(true)
-						config_author:set_info("Text", username)
+						if not cached_name then
+							spawn(function()
+								local s, res = pcall(function()
+									local body = request({
+										["Url"] = "https://discord-lookup-api-pied.vercel.app/v1/user/" .. author,
+										["Method"] = "GET",
+										["Headers"] = {
+											["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+											["Accept"] = "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8",
+											["Accept-Language"] = "en-US,en;q=0.9",
+											["Connection"] = "keep-alive",
+											["Referer"] = "https://www.google.com/",
+											["DNT"] = "1",
+											["Upgrade-Insecure-Requests"] = "1",
+										},
+									})
+
+									if body and body["StatusCode"] == 200 then
+										return http_service:JSONDecode(body["Body"])
+									end
+								end)
+								local username = (s and res) and "@" .. res["username"] or "failed to fetch"
+								author_cache[author] = username
+								if selection_id == current_id then
+									config_author:set_info("Text", username)
+								end
+							end)
+						end
 					else
-						config_author:set_visible(false)
+						config_author:set_visible(false, nil, true)
 						config_author:set_info("Text", "")
+						config_info:recalculate_size()
 					end
 				end
 			end)
@@ -8830,6 +8870,7 @@ do
 				local selected_config = flags["!config_name"]
 
 				if selected_config and tostring(selected_config) and #selected_config > 0 then
+					config_cache[selected_config] = nil
 					menu["save_config"](selected_config)
 
 					config_list:add_item({
@@ -8844,6 +8885,7 @@ do
 			end)
 
 			create_connection(refresh_config_list["on_clicked"], function()
+				table.clear(config_cache)
 				local elements = config_list["elements"]
 				for _, element in elements do
 					config_list:remove_item(element["name"], true)
@@ -8871,6 +8913,7 @@ do
 				local selected_config = config_list["selected"]["name"]
 
 				if selected_config and tostring(selected_config) and #selected_config > 0 then
+					config_cache[selected_config] = nil
 					config_list:remove_item(selected_config)
 					delfile(file_path .. "/configs/" .. selected_config .. ".cfg")
 					menu["new_notification"]("successfully deleted config " .. selected_config, 1)
@@ -8881,6 +8924,7 @@ do
 				local selected_config = config_list["selected"]["name"]
 
 				if selected_config and tostring(selected_config) and #selected_config > 0 then
+					config_cache[selected_config] = nil
 					menu["save_config"](selected_config)
 					menu["new_notification"]("successfully updated config " .. selected_config, 1)
 				end
