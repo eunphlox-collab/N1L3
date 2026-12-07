@@ -2860,12 +2860,15 @@ do
 
 					active["parent"]:add_icon(active["drawings"]["text"]["Text"], autoload)
 
+					writefile(file_path .. "/configs/autoload.txt", name)
 					writefile(
 						file_path .. "/data.dat",
 						http_service:JSONEncode({
 							["notifications"] = do_notifications,
 							["favorites"] = menu["favorites"],
 							["theme"] = menu["theme"],
+							["hide_on_load"] = menu["hide_on_load"],
+							["ui_blur"] = menu["ui_blur"],
 							["autoload"] = menu["autoload"],
 						})
 					)
@@ -2881,7 +2884,6 @@ do
 			),
 			function()
 				local active = actives["context"]
-				local active = actives["context"]
 				local name = active["name"]
 
 				if menu["autoload"] == name then
@@ -2889,13 +2891,18 @@ do
 					menu["saved"] = true
 					active["parent"]:remove_icon(active["drawings"]["text"]["Text"], autoload)
 
+					if isfile(file_path .. "/configs/autoload.txt") then
+						delfile(file_path .. "/configs/autoload.txt")
+					end
+
 					writefile(
 						file_path .. "/data.dat",
 						http_service:JSONEncode({
 							["notifications"] = do_notifications,
 							["favorites"] = menu["favorites"],
 							["theme"] = menu["theme"],
-							["autoload"] = menu["autoload"],
+							["hide_on_load"] = menu["hide_on_load"],
+							["ui_blur"] = menu["ui_blur"],
 						})
 					)
 				end
@@ -5077,7 +5084,7 @@ do
 		local icons = info["icons"] or {}
 		for i = 1, #icons do
 			local icon = icons[i]
-			local name = "icon_" .. tostring(clock())
+			local name = "icon_" .. tostring({})
 
 			new_item["drawings"][name] = drawing_proxy["new"]("Image", {
 				["Parent"] = inside,
@@ -5349,7 +5356,7 @@ do
 			drawings[icons[i][2]]["tween_position"] += udim2_new(0, 15, 0, 0)
 		end
 
-		local name = "icon_" .. clock()
+		local name = "icon_" .. tostring({})
 
 		drawings[name] = drawing_proxy["new"]("Image", {
 			["Parent"] = drawings["inside"],
@@ -8900,6 +8907,18 @@ do
 					end
 					config_list:add_icon(selected_config, autoload)
 
+					writefile(
+						file_path .. "/data.dat",
+						http_service:JSONEncode({
+							["notifications"] = do_notifications,
+							["favorites"] = menu["favorites"],
+							["theme"] = menu["theme"],
+							["hide_on_load"] = menu["hide_on_load"],
+							["ui_blur"] = menu["ui_blur"],
+							["autoload"] = menu["autoload"],
+						})
+					)
+
 					menu["new_notification"]("set autoload config to " .. selected_config, 1)
 				end
 			end)
@@ -8909,10 +8928,21 @@ do
 					delfile(autoload_path)
 				end
 
-				if menu["autoload"] then
-					config_list:remove_icon(menu["autoload"], autoload)
-					menu["autoload"] = nil
+				for _, element in next, config_list["elements"] do
+					config_list:remove_icon(element["name"], autoload)
 				end
+				menu["autoload"] = nil
+
+				writefile(
+					file_path .. "/data.dat",
+					http_service:JSONEncode({
+						["notifications"] = do_notifications,
+						["favorites"] = menu["favorites"],
+						["theme"] = menu["theme"],
+						["hide_on_load"] = menu["hide_on_load"],
+						["ui_blur"] = menu["ui_blur"],
+					})
+				)
 
 				menu["new_notification"]("reset autoload config", 1)
 			end)
