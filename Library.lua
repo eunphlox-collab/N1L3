@@ -2957,6 +2957,7 @@ do
 							["theme"] = menu["theme"],
 							["hide_on_load"] = menu["hide_on_load"],
 							["ui_blur"] = menu["ui_blur"],
+							["autoload"] = menu["autoload"],
 						})
 					)
 				end
