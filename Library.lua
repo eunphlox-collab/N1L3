@@ -438,9 +438,9 @@ do
 	local shortened_characters = {
 		[Enum.KeyCode.LeftShift] = "lshift",
 		[Enum.KeyCode.RightShift] = "rshift",
-		[Enum.UserInputType.MouseButton1] = "m1",
-		[Enum.UserInputType.MouseButton2] = "m2",
-		[Enum.UserInputType.MouseButton3] = "m3",
+		[Enum.UserInputType.MouseButton1] = "mb1",
+		[Enum.UserInputType.MouseButton2] = "mb2",
+		[Enum.UserInputType.MouseButton3] = "mb3",
 		[Enum.KeyCode.ButtonX] = "xb",
 		[Enum.KeyCode.ButtonY] = "yb",
 		[Enum.KeyCode.ButtonA] = "ab",
@@ -1342,6 +1342,14 @@ do
 
 	local offset = identifyexecutor() == "AWP" and 1 or 2
 
+	ui_state["format_bind_name"] = function(kb, el)
+		local k = kb["key"]
+		if k then
+			return "[" .. (shortened_characters[k] or k["Name"]:lower()) .. "] " .. el["name"]
+		end
+		return el["name"]
+	end
+
 	create_connection(on_keybind_created, function(keybind, element)
 		local type = keybind["type"]
 
@@ -1381,7 +1389,7 @@ do
 
 			local keybind_text = drawing_proxy["new"]("Text", {
 				["Color"] = menu["colors"]["keybind_text"],
-				["Text"] = element["name"],
+				["Text"] = ui_state["format_bind_name"](keybind, element),
 				["Size"] = 12,
 				["Font"] = 1,
 				["Transparency"] = 0,
@@ -1583,10 +1591,17 @@ do
 	end)
 
 	create_connection(on_keybind_updated, function(keybind, element)
-		local type = keybind["type"]
+		local drawings = list_drawings[keybind]
+		if not drawings then
+			return
+		end
 
+		local type = keybind["type"]
+		local keybind_text = drawings["text"]
+		keybind_text["Text"] = ui_state["format_bind_name"](keybind, element)
+
+		local x_size
 		if type == 2 then
-			local drawings = list_drawings[keybind]
 			local value_text = drawings["value"]
 			local value = keybind["value"]
 
@@ -1599,12 +1614,18 @@ do
 			end
 
 			local text_bounds = value_text["TextBounds"]["X"]
-			local x_size = text_bounds + drawings["text"]["TextBounds"]["X"] + 18
-
-			drawings["text"]["Position"] = udim2_new(0, text_bounds + 13, 0, 2)
-			drawings["frame"]["Size"] = udim2_new(0, x_size, 0, 18)
-			drawings["inside"]["Size"] = udim2_new(0, x_size - 2, 0, 16)
+			x_size = text_bounds + keybind_text["TextBounds"]["X"] + 18
+			keybind_text["Position"] = udim2_new(0, text_bounds + 13, 0, 2)
+		else
+			x_size = keybind_text["TextBounds"]["X"] + 31
 		end
+
+		drawings["frame"]["Size"] = udim2_new(0, x_size, 0, 18)
+		drawings["inside"]["Size"] = udim2_new(0, x_size - 2, 0, 16)
+
+		local shadow_size = floor(x_size / 11)
+		drawings["shadow"]["Size"] = udim2_new(1, shadow_size - 1, 1, 4)
+		drawings["shadow"]["Position"] = udim2_new(0, -shadow_size / 2, 0, -2)
 	end)
 
 	create_connection(on_keybind_change, function(keybind, element, activated)
@@ -2682,6 +2703,7 @@ do
 
 				create_connection(new_keybind["on_key_change"], function(key)
 					new_keybind_data["key"] = key
+					on_keybind_updated:Fire(new_keybind_data, new_keybind_data["element"])
 				end)
 
 				if do_fire then
