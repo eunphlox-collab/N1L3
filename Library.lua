@@ -1179,6 +1179,12 @@ do
 		end
 
 		local drawings = list_drawings[keybind]
+		if keybind["element"] and ui_state["format_bind_name"] then
+			local expected = ui_state["format_bind_name"](keybind, keybind["element"])
+			if drawings["text"]["Text"] ~= expected then
+				on_keybind_updated:Fire(keybind, keybind["element"])
+			end
+		end
 		local frame = drawings["frame"]
 		local y = 24 + (found - 1) * 21
 
@@ -1472,7 +1478,7 @@ do
 
 			local keybind_text = drawing_proxy["new"]("Text", {
 				["Color"] = menu["colors"]["keybind_text"],
-				["Text"] = element["name"],
+				["Text"] = ui_state["format_bind_name"](keybind, element),
 				["Size"] = 12,
 				["Font"] = 1,
 				["Transparency"] = 0,
@@ -1557,7 +1563,7 @@ do
 
 			local keybind_text = drawing_proxy["new"]("Text", {
 				["Color"] = menu["colors"]["keybind_text"],
-				["Text"] = element["name"],
+				["Text"] = ui_state["format_bind_name"](keybind, element),
 				["Size"] = 12,
 				["Font"] = 1,
 				["Transparency"] = 0,
