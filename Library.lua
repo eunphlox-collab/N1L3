@@ -1416,7 +1416,7 @@ do
 				["ZIndex"] = 3,
 			})
 
-			local x_size = keybind_text["TextBounds"]["X"] + 31
+			local x_size = keybind_text["TextBounds"]["X"] + 26
 
 			keybind_frame["Size"] = udim2_new(0, x_size, 0, 18)
 			keybind_inside["Size"] = udim2_new(0, x_size - 2, 0, 16)
@@ -1573,7 +1573,7 @@ do
 				["ZIndex"] = 2,
 			})
 
-			local x_size = keybind_text["TextBounds"]["X"] + 31
+			local x_size = keybind_text["TextBounds"]["X"] + 26
 
 			keybind_frame["Size"] = UDim2.new(0, x_size, 0, 18)
 			keybind_inside["Size"] = UDim2.new(0, x_size - 2, 0, 16)
@@ -1623,7 +1623,7 @@ do
 			x_size = text_bounds + keybind_text["TextBounds"]["X"] + 18
 			keybind_text["Position"] = udim2_new(0, text_bounds + 13, 0, 2)
 		else
-			x_size = keybind_text["TextBounds"]["X"] + 31
+			x_size = keybind_text["TextBounds"]["X"] + 26
 		end
 
 		drawings["frame"]["Size"] = udim2_new(0, x_size, 0, 18)
