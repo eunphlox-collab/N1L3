@@ -808,6 +808,18 @@ do
 		["Visible"] = false,
 	})
 
+	ui_state["frame_glow"] = drawing_proxy["new"]("Image", {
+		["Parent"] = frame,
+		["Data"] = shadow_image_data,
+		["Rounding"] = 0,
+		["Color"] = menu["colors"]["accent"],
+		["Transparency"] = 0,
+		["Position"] = udim2_new(0, -32, 0, -26),
+		["Size"] = udim2_new(1, 64, 1, 52),
+		["ZIndex"] = -1,
+		["Visible"] = true,
+	})
+
 	local inside = drawing_proxy["new"]("Image", {
 		["Position"] = udim2_new(0, 1, 0, 1),
 		["Size"] = udim2_new(1, -2, 1, -2),
@@ -997,6 +1009,18 @@ do
 		["Transparency"] = 0,
 		["ZIndex"] = 1000,
 		["Visible"] = false,
+	})
+
+	ui_state["drag_glow"] = drawing_proxy["new"]("Image", {
+		["Parent"] = drag_frame,
+		["Data"] = shadow_image_data,
+		["Rounding"] = 0,
+		["Color"] = menu["colors"]["accent"],
+		["Transparency"] = 0,
+		["Position"] = udim2_new(0, -32, 0, -26),
+		["Size"] = udim2_new(1, 64, 1, 52),
+		["ZIndex"] = 999,
+		["Visible"] = true,
 	})
 
 	local drag_inside = drawing_proxy["new"]("Image", {
@@ -1590,6 +1614,24 @@ do
 			else
 				menu["hide_bind"](keybind)
 			end
+		elseif activated then
+			local found = false
+			for i = 1, #active_binds do
+				if active_binds[i] == keybind then
+					found = true
+					break
+				end
+			end
+			if not found then
+				active_binds[#active_binds + 1] = keybind
+			end
+		else
+			for i = 1, #active_binds do
+				if active_binds[i] == keybind then
+					remove(active_binds, i)
+					break
+				end
+			end
 		end
 	end)
 
@@ -2181,14 +2223,16 @@ do
 	end
 
 	local stop_binding = function(key)
-		context_action_service:UnbindCoreAction(context_action_typing_core)
-		tween(
-			actives["binding"]["drawings"]["keybind_text"],
-			{ ["Color"] = menu["colors"]["dark_text"] },
-			circular,
-			out,
-			0.17
-		)
+		context_action_service:UnbindAction(context_action_typing_core)
+		if actives["binding"] then
+			tween(
+				actives["binding"]["drawings"]["keybind_text"],
+				{ ["Color"] = menu["colors"]["dark_text"] },
+				circular,
+				out,
+				0.17
+			)
+		end
 		actives["binding"] = nil
 	end
 
@@ -2209,27 +2253,9 @@ do
 		keybind_inside["Size"] = udim2_new(0, size - 2, 0, 10)
 		keybind_text["Position"] = udim2_new(0, (size - 2) / 2, 0, -2)
 
-		local escape = Enum["KeyCode"]["Escape"]
-		local tilde = Enum["KeyCode"]["Tilde"]
-		local items = Enum["KeyCode"]:GetEnumItems()
-
-		for _, a in Enum["UserInputType"]:GetEnumItems() do
-			items[#items + 1] = a
-		end
-
-		context_action_service:BindCoreAction(context_action_typing_core, function(_, state, input)
-			local key = shortened_characters[input["UserInputType"]] and input["UserInputType"] or input["KeyCode"]
-
-			if state == Enum["UserInputState"]["Begin"] and key ~= Enum["KeyCode"]["Unknown"] then
-				if key == escape or key == tilde then
-					key = nil
-				end
-
-				element:set_key(key)
-
-				stop_binding()
-			end
-		end, false, unpack(items))
+		context_action_service:BindAction(context_action_typing_core, function()
+			return Enum["ContextActionResult"]["Sink"]
+		end, false, unpack(Enum["KeyCode"]:GetEnumItems()))
 
 		tween(keybind_text, { Color = menu["colors"]["accent"] }, circular, out, 0.17)
 	end
@@ -3435,6 +3461,7 @@ do
 				frame["Position"] = menu_position
 				frame["Visible"] = true
 				tween(drag_frame, hide_transparency, circular, out, 0.12)
+				tween(ui_state["drag_glow"], hide_transparency, circular, out, 0.12)
 				tween(drag_logo, hide_transparency, circular, out, 0.12)
 				tween(drag_inside, hide_transparency, circular, out, 0.12)
 				delay(0.12, function()
@@ -3631,6 +3658,7 @@ do
 					if not drag_frame["Visible"] then
 						drag_frame["Visible"] = true
 						tween(drag_frame, show_transparency, circular, out, 0.05)
+						tween(ui_state["drag_glow"], { Transparency = 0.28 }, circular, out, 0.05)
 						tween(drag_logo, show_transparency, circular, out, 0.05)
 						tween(drag_inside, show_transparency, circular, out, 0.05)
 
@@ -4131,6 +4159,7 @@ do
 		inside["Visible"] = not a
 
 		tween(frame, transparency, exponential, out, 0.18)
+		tween(ui_state["frame_glow"], menu_open and { Transparency = 0.28 } or hide_transparency, exponential, out, 0.18)
 		tween(inside, transparency, exponential, out, 0.18)
 		tween(logo, transparency, exponential, out, 0.18)
 		tween(juju_text, transparency, exponential, out, 0.18)
@@ -4242,7 +4271,26 @@ do
 		LPH_NO_VIRTUALIZE(function(input, gpe)
 			local user_input_type = input["UserInputType"]
 
-			if menu_open and not actives["binding"] then
+			if actives["binding"] then
+				local key = shortened_characters[user_input_type] and user_input_type
+					or (
+						user_input_type == Enum["UserInputType"]["Keyboard"]
+						or tostring(user_input_type):find("Gamepad")
+					) and input["KeyCode"]
+					or nil
+
+				if key and key ~= Enum["KeyCode"]["Unknown"] then
+					if key == Enum["KeyCode"]["Escape"] or key == Enum["KeyCode"]["Tilde"] then
+						key = nil
+					end
+
+					actives["binding"]:set_key(key)
+					stop_binding()
+				end
+				return
+			end
+
+			if menu_open then
 				if
 					user_input_type == Enum["UserInputType"]["MouseButton1"]
 					or user_input_type == Enum["UserInputType"]["Touch"]
@@ -6834,6 +6882,8 @@ do
 
 			tab_line["Color"] = color
 			drag_logo["Color"] = color
+			ui_state["frame_glow"]["Color"] = color
+			ui_state["drag_glow"]["Color"] = color
 			for name, group in menu["groups"] do
 				group["text"]["Color"] = color
 				group["line"]["Color"] = color
@@ -7094,8 +7144,9 @@ do
 						["og_value"] = original_value,
 						["value"] = data["value"],
 						["method"] = data["method"],
-						["key"] = data["key"]["Name"],
+						["key"] = data["key"] and data["key"]["Name"] or nil,
 						["type"] = type,
+						["activated"] = data["activated"] or false,
 					}
 
 					config[flag] = original_value
@@ -7172,6 +7223,7 @@ do
 					end
 
 					local keybinds = new_flags["keybinds"]
+					local loaded_keybinds = {}
 
 					if keybinds then
 						for _, data in keybind_data do
@@ -7190,17 +7242,25 @@ do
 							local new_keybind_data = nil
 
 							local key = new_keybind["key"]
-
-							local s = pcall(function()
-								key = Enum["UserInputType"][key]
-							end)
-							if not s then
+							local s = key == nil
+							if key ~= nil then
 								s = pcall(function()
-									key = Enum["KeyCode"][key]
+									key = Enum["UserInputType"][key]
 								end)
+								if not s then
+									s = pcall(function()
+										key = Enum["KeyCode"][key]
+									end)
+								end
 							end
 
 							if s then
+								local method = new_keybind["method"]
+								local saved_activated = new_keybind["activated"]
+								if saved_activated == nil then
+									saved_activated = method == 2
+								end
+
 								for _, group in menu["groups"] do
 									for name, tab in group["tabs"] do
 										for _, section in tab["sections"] do
@@ -7208,16 +7268,14 @@ do
 											for i = 1, #elements do
 												local element = elements[i]
 												if element[flag_name] == flag then
-													local method = new_keybind["method"]
-
 													new_keybind_data = setmetatable({
-														["method"] = type == 2 and 1 or method,
+														["method"] = method,
 														["original_value"] = new_keybind["og_value"],
 														["value"] = (type == 4 and "")
-															or (type == 3 and new_flags[element[flag_name]])
+															or (type == 3 and saved_activated)
 															or (type ~= 3 and new_keybind["value"]),
 														["type"] = type,
-														["activated"] = method == 2,
+														["activated"] = saved_activated,
 														["element"] = element,
 														["key"] = key,
 													}, keybind)
@@ -7234,15 +7292,14 @@ do
 									for i = 1, #elements do
 										local element = elements[i]
 										if element[flag_name] == flag then
-											local method = new_keybind["method"]
 											new_keybind_data = setmetatable({
-												["method"] = type == 2 and 1 or method,
+												["method"] = method,
 												["original_value"] = new_keybind["og_value"],
 												["value"] = (type == 4 and "")
-													or (type == 3 and new_flags[element[flag_name]])
+													or (type == 3 and saved_activated)
 													or (type ~= 3 and new_keybind["value"]),
 												["type"] = type,
-												["activated"] = method == 2,
+												["activated"] = saved_activated,
 												["element"] = element,
 												["key"] = key,
 											}, keybind)
@@ -7254,6 +7311,10 @@ do
 								if new_keybind_data then
 									local element = new_keybind_data["element"]
 									keybind_data[element] = new_keybind_data
+									loaded_keybinds[#loaded_keybinds + 1] = {
+										new_keybind_data,
+										saved_activated,
+									}
 
 									on_keybind_created:Fire(new_keybind_data, element)
 								end
@@ -7489,6 +7550,14 @@ do
 
 					if skins and type(skins) == "table" then
 						flags["skins"] = skins
+					end
+
+					for i = 1, #loaded_keybinds do
+						local kb = loaded_keybinds[i][1]
+						local act = loaded_keybinds[i][2]
+						if kb["type"] ~= 4 then
+							kb:set_activated(act)
+						end
 					end
 
 					menu["on_config_loaded"]:Fire()
@@ -9084,7 +9153,7 @@ do
 
 			context_action_service:UnbindAction(context_action_click)
 			context_action_service:UnbindAction(context_action_typing)
-			context_action_service:UnbindCoreAction(context_action_typing_core)
+			context_action_service:UnbindAction(context_action_typing_core)
 			context_action_service:UnbindAction(context_action_scroll)
 
 			if ui_state["blur"] then
