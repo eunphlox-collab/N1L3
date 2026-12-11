@@ -1401,7 +1401,7 @@ do
 				["Transparency"] = 0,
 				["Visible"] = true,
 				["Parent"] = keybind_inside,
-				["Position"] = udim2_new(0, 23, 0, offset),
+				["Position"] = udim2_new(0, 18, 0, offset),
 				["ZIndex"] = 2,
 			})
 
@@ -1569,7 +1569,7 @@ do
 				["Transparency"] = 0,
 				["Visible"] = true,
 				["Parent"] = keybind_inside,
-				["Position"] = UDim2.new(0, 23, 0, offset),
+				["Position"] = UDim2.new(0, 18, 0, offset),
 				["ZIndex"] = 2,
 			})
 
@@ -4160,7 +4160,6 @@ do
 
 		tween(cursor, transparency, exponential, out, 0.18)
 
-		local mouse_position = get_mouse_location(user_input_service)
 		local mouse_position = get_mouse_location(user_input_service)
 		if menu_open then
 			ui_state["saved_mouse_icon"] = user_input_service["MouseIconEnabled"]
