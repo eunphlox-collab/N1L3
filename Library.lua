@@ -75,41 +75,52 @@ local raw_flags = {
 	["favorites"] = {},
 }
 local flag_elements = {}
-local flags = setmetatable({}, {
-	__index = raw_flags,
-	__iter = function()
-		return next, raw_flags
-	end,
-	__newindex = function(_, key, value)
-		local binding = flag_elements[key]
-		if not binding then
-			raw_flags[key] = value
-			return
-		end
+local flags
+do
+	local updating = {}
+	flags = setmetatable({}, {
+		__index = raw_flags,
+		__iter = function()
+			return next, raw_flags
+		end,
+		__newindex = function(_, key, value)
+			local binding = flag_elements[key]
+			if not binding or updating[key] then
+				raw_flags[key] = value
+				return
+			end
 
-		local el, kind = binding[1], binding[2]
-		if kind == "toggle" then
-			local bool = not not value
-			if raw_flags[key] ~= bool then
-				el:set_toggle(bool)
+			updating[key] = true
+			local el, kind = binding[1], binding[2]
+			local ok, err = pcall(function()
+				if kind == "toggle" then
+					local bool = not not value
+					if raw_flags[key] ~= bool then
+						el:set_toggle(bool)
+					end
+				elseif kind == "dropdown" then
+					el:set_dropdown(value)
+				elseif raw_flags[key] ~= value then
+					if kind == "slider" then
+						el:set_slider(value)
+					elseif kind == "textbox" then
+						el:set_textbox(value)
+					elseif kind == "color" then
+						el:set_colorpicker(value)
+					elseif kind == "transparency" then
+						el:set_colorpicker_transparency(value)
+					elseif kind == "keybind" then
+						el:set_key(value)
+					end
+				end
+			end)
+			updating[key] = nil
+			if not ok then
+				error(err)
 			end
-		elseif kind == "dropdown" then
-			el:set_dropdown(value)
-		elseif raw_flags[key] ~= value then
-			if kind == "slider" then
-				el:set_slider(value)
-			elseif kind == "textbox" then
-				el:set_textbox(value)
-			elseif kind == "color" then
-				el:set_colorpicker(value)
-			elseif kind == "transparency" then
-				el:set_colorpicker_transparency(value)
-			elseif kind == "keybind" then
-				el:set_key(value)
-			end
-		end
-	end,
-})
+		end,
+	})
+end
 
 -- > ( global cheat functions )
 
@@ -2419,7 +2430,7 @@ do
 		dropdown_border["Size"] = udim2_new(0, size["X"], 0, (8 + #options * 12))
 		dropdown_inside["Size"] = udim2_new(0, size["X"] - 2, 0, (8 + #options * 12) - 2)
 
-		local selected_options = flags[element["dropdown_flag"]]
+		local selected_options = raw_flags[element["dropdown_flag"]]
 
 		local multi = element["multi"]
 
@@ -2675,7 +2686,7 @@ do
 					new_keybind_data["type"] = 1
 
 					if was_nil then
-						new_keybind_data["value"] = flags[active["dropdown_flag"]]
+						new_keybind_data["value"] = raw_flags[active["dropdown_flag"]]
 						new_keybind_data["original_value"] = new_keybind_data["value"]
 					end
 
@@ -2704,7 +2715,7 @@ do
 					new_keybind_data["type"] = 2
 
 					if was_nil then
-						new_keybind_data["value"] = flags[active["slider_flag"]]
+						new_keybind_data["value"] = raw_flags[active["slider_flag"]]
 						new_keybind_data["original_value"] = new_keybind_data["value"]
 					end
 
@@ -2735,8 +2746,8 @@ do
 				elseif active["toggle_flag"] then
 					new_keybind_data["type"] = 3
 
-					new_keybind_data["value"] = flags[active["toggle_flag"]]
-					new_keybind_data["original_value"] = flags[active["toggle_flag"]]
+					new_keybind_data["value"] = raw_flags[active["toggle_flag"]]
+					new_keybind_data["original_value"] = raw_flags[active["toggle_flag"]]
 				else
 					activate_when:set_visible(false)
 					new_keybind_data["type"] = 4
@@ -2791,8 +2802,8 @@ do
 				"iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAACxMAAAsTAQCanBgAAAAYdEVYdFNvZnR3YXJlAFBhaW50Lk5FVCA1LjEuMvu8A7YAAAC2ZVhJZklJKgAIAAAABQAaAQUAAQAAAEoAAAAbAQUAAQAAAFIAAAAoAQMAAQAAAAIAAAAxAQIAEAAAAFoAAABphwQAAQAAAGoAAAAAAAAASRkBAOgDAABJGQEA6AMAAFBhaW50Lk5FVCA1LjEuMgADAACQBwAEAAAAMDIzMAGgAwABAAAAAQAAAAWgBAABAAAAlAAAAAAAAAACAAEAAgAEAAAAUjk4AAIABwAEAAAAMDEwMAAAAAAv0m/2Gfr+yQAAAEFJREFUKFNjZEAC/4EAykQBjCAAZYMBLoUgwAQi8CmAASZiFIEA2ERiAPUVMiK7ET0UkAGKQmwAppkJnykIwMAAAFFQGAl6/FkNAAAAAElFTkSuQmCC"
 			),
 			function()
-				copied_color = flags[actives["context"]["color_flag"]]
-				copied_transparency = flags[actives["context"]["transparency_flag"]]
+				copied_color = raw_flags[actives["context"]["color_flag"]]
+				copied_transparency = raw_flags[actives["context"]["transparency_flag"]]
 				close_context()
 			end,
 		},
@@ -3415,7 +3426,7 @@ do
 		tween(colorpicker_hue_dragger, show_transparency, circular, out, 0.15)
 		tween(colorpicker_saturation_dragger, show_transparency, circular, out, 0.15)
 
-		local color = flags[element["color_flag"]]
+		local color = raw_flags[element["color_flag"]]
 
 		actives["colorpicker_hue"], actives["colorpicker_saturation"], actives["colorpicker_value"] = color:ToHSV()
 
@@ -5630,7 +5641,7 @@ do
 				end
 
 				create_click_connection(parent, toggle_click, function()
-					new_element:set_toggle(not flags[properties["flag"]])
+					new_element:set_toggle(not raw_flags[properties["flag"]])
 				end)
 
 				if not info["fake"] then
@@ -6482,7 +6493,7 @@ do
 	end
 
 	function element:update_dropdown_value(option)
-		local value = flags[self["dropdown_flag"]]
+		local value = raw_flags[self["dropdown_flag"]]
 		local multi = self["multi"]
 		local requires_one = self["requires_one"]
 
@@ -7007,7 +7018,7 @@ do
 							if slider_fill then
 								slider_fill["Color"] = color
 
-								if flags[element["slider_flag"]] > element["slider_min"] then
+								if raw_flags[element["slider_flag"]] > element["slider_min"] then
 									drawings["slider_line"]["Color"] = color
 								end
 							end
@@ -7029,7 +7040,7 @@ do
 					if slider_fill then
 						slider_fill["Color"] = color
 
-						if flags[element["slider_flag"]] > element["slider_min"] then
+						if raw_flags[element["slider_flag"]] > element["slider_min"] then
 							drawings["slider_line"]["Color"] = color
 						end
 					end
@@ -7207,7 +7218,7 @@ do
 
 			local config = {
 				["keybinds"] = keybinds,
-				["author"] = flags["author"] or LRM_LinkedDiscordID or "Unknown",
+				["author"] = raw_flags["author"] or LRM_LinkedDiscordID or "Unknown",
 				["date"] = os["date"]("%x"),
 			}
 
@@ -7431,7 +7442,7 @@ do
 									local keybind_flag = element["keybind_flag"]
 
 									if slider_flag then
-										local value = flags[slider_flag]
+										local value = raw_flags[slider_flag]
 										local new_value = new_flags[slider_flag]
 
 										if new_value ~= nil and value ~= new_value then
@@ -7440,7 +7451,7 @@ do
 									end
 
 									if toggle_flag then
-										local value = flags[toggle_flag]
+										local value = raw_flags[toggle_flag]
 										local new_value = new_flags[toggle_flag]
 
 										if new_value ~= nil and value ~= new_value then
@@ -7449,7 +7460,7 @@ do
 									end
 
 									if dropdown_flag then
-										local value = flags[dropdown_flag]
+										local value = raw_flags[dropdown_flag]
 										local new_value = new_flags[dropdown_flag]
 
 										if value ~= new_value then
@@ -7478,7 +7489,7 @@ do
 									end
 
 									if textbox_flag then
-										local value = flags[textbox_flag]
+										local value = raw_flags[textbox_flag]
 										local new_value = new_flags[textbox_flag]
 
 										if new_value ~= nil and value ~= new_value then
@@ -7487,7 +7498,7 @@ do
 									end
 
 									if colorpicker_flag then
-										local color_value = flags[colorpicker_flag]
+										local color_value = raw_flags[colorpicker_flag]
 										local new_color_value = new_flags[colorpicker_flag]
 										new_color_value = new_color_value
 												and color3_fromrgb(
@@ -7497,7 +7508,7 @@ do
 												)
 											or nil
 										local transparency_flag = element["transparency_flag"]
-										local transparency_value = flags[transparency_flag]
+										local transparency_value = raw_flags[transparency_flag]
 										local new_transparency_value = new_flags[transparency_flag]
 
 										if new_color_value ~= nil and color_value ~= new_color_value then
@@ -7513,7 +7524,7 @@ do
 									end
 
 									if keybind_flag then
-										local value = flags[keybind_flag]
+										local value = raw_flags[keybind_flag]
 										local new_value = new_flags[keybind_flag]
 
 										if new_value ~= nil and value ~= new_value then
@@ -7543,7 +7554,7 @@ do
 							local keybind_flag = element["keybind_flag"]
 
 							if slider_flag then
-								local value = flags[slider_flag]
+								local value = raw_flags[slider_flag]
 								local new_value = new_flags[slider_flag]
 
 								if new_value ~= nil and value ~= new_value then
@@ -7552,7 +7563,7 @@ do
 							end
 
 							if toggle_flag then
-								local value = flags[toggle_flag]
+								local value = raw_flags[toggle_flag]
 								local new_value = new_flags[toggle_flag]
 
 								if new_value ~= nil and value ~= new_value then
@@ -7561,7 +7572,7 @@ do
 							end
 
 							if dropdown_flag then
-								local value = flags[dropdown_flag]
+								local value = raw_flags[dropdown_flag]
 								local new_value = new_flags[dropdown_flag]
 
 								if value ~= new_value then
@@ -7590,7 +7601,7 @@ do
 							end
 
 							if textbox_flag then
-								local value = flags[textbox_flag]
+								local value = raw_flags[textbox_flag]
 								local new_value = new_flags[textbox_flag]
 
 								if new_value ~= nil and value ~= new_value then
@@ -7599,14 +7610,14 @@ do
 							end
 
 							if colorpicker_flag then
-								local color_value = flags[colorpicker_flag]
+								local color_value = raw_flags[colorpicker_flag]
 								local new_color_value = new_flags[colorpicker_flag]
 
 								new_color_value = new_color_value
 										and color3_fromrgb(new_color_value[1], new_color_value[2], new_color_value[3])
 									or nil
 								local transparency_flag = element["transparency_flag"]
-								local transparency_value = flags[transparency_flag]
+								local transparency_value = raw_flags[transparency_flag]
 								local new_transparency_value = new_flags[transparency_flag]
 
 								if new_color_value ~= nil and color_value ~= new_color_value then
@@ -7619,7 +7630,7 @@ do
 							end
 
 							if keybind_flag then
-								local value = flags[keybind_flag]
+								local value = raw_flags[keybind_flag]
 								local new_value = new_flags[keybind_flag]
 
 								if new_value ~= nil and value ~= new_value then
@@ -7685,7 +7696,7 @@ do
 					for _, connection in data[3] do
 						connection:Disconnect()
 					end
-					local loaded_addons = flags["loaded_addons"]
+					local loaded_addons = raw_flags["loaded_addons"]
 					local found = nil
 					for i = 1, #loaded_addons do
 						if loaded_addons[i] == name then
@@ -7734,7 +7745,7 @@ do
 					function() end,
 					name,
 				}
-				local loaded_addons = flags["loaded_addons"]
+				local loaded_addons = raw_flags["loaded_addons"]
 				loaded_addons[#loaded_addons + 1] = name
 
 				local s, err = coroutine["resume"](thread)
@@ -8428,7 +8439,7 @@ do
 									local toggle_flag = element["toggle_flag"]
 
 									if toggle_flag then
-										if flags[toggle_flag] then
+										if raw_flags[toggle_flag] then
 											element["drawings"]["text"]["Color"] = color
 										end
 									end
@@ -8442,7 +8453,7 @@ do
 							local toggle_flag = element["toggle_flag"]
 
 							if toggle_flag then
-								if flags[toggle_flag] then
+								if raw_flags[toggle_flag] then
 									element["drawings"]["text"]["Color"] = color
 								end
 							end
@@ -8483,7 +8494,7 @@ do
 
 									local toggle_flag = element["toggle_flag"]
 
-									if not toggle_flag or not flags[toggle_flag] then
+									if not toggle_flag or not raw_flags[toggle_flag] then
 										element["drawings"]["text"]["Color"] = color
 									end
 
@@ -8506,7 +8517,7 @@ do
 
 							local toggle_flag = element["toggle_flag"]
 
-							if not toggle_flag or not flags[toggle_flag] then
+							if not toggle_flag or not raw_flags[toggle_flag] then
 								element["drawings"]["text"]["Color"] = color
 							end
 						end
@@ -8762,7 +8773,7 @@ do
 					["button"] = {},
 				})["on_clicked"],
 				function()
-					local file = file_path .. "/themes/" .. flags["!name"] .. ".th"
+					local file = file_path .. "/themes/" .. raw_flags["!name"] .. ".th"
 					local data = {}
 
 					local elements = theme_section["elements"]
@@ -8771,14 +8782,14 @@ do
 						local element = elements[i]
 						local flag = element["color_flag"]
 						if flag then
-							local color = flags[flag]
+							local color = raw_flags[flag]
 							data[flag] = { floor(color["R"] * 255), floor(color["G"] * 255), floor(color["B"] * 255) }
 						end
 					end
 
 					writefile(file, http_service:JSONEncode(data))
 
-					menu["new_notification"]("successfully saved theme " .. flags["!name"], 1)
+					menu["new_notification"]("successfully saved theme " .. raw_flags["!name"], 1)
 
 					local elements = theme_section["elements"]
 
@@ -9031,7 +9042,7 @@ do
 			end)
 
 			create_connection(create_config["on_clicked"], function()
-				local selected_config = flags["!config_name"]
+				local selected_config = raw_flags["!config_name"]
 
 				if selected_config and tostring(selected_config) and #selected_config > 0 then
 					config_cache[selected_config] = nil
