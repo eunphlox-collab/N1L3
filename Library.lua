@@ -69,11 +69,47 @@ local out = Enum["EasingDirection"]["Out"]
 local connections = {}
 local addon_data = {}
 local heartbeat = {}
-local flags = {
+local raw_flags = {
 	["keybinds_position"] = { 15, camera["ViewportSize"]["Y"] / 2 - 10 },
 	["loaded_addons"] = {},
 	["favorites"] = {},
 }
+local flag_elements = {}
+local flags = setmetatable({}, {
+	__index = raw_flags,
+	__iter = function()
+		return next, raw_flags
+	end,
+	__newindex = function(_, key, value)
+		local binding = flag_elements[key]
+		if not binding then
+			raw_flags[key] = value
+			return
+		end
+
+		local el, kind = binding[1], binding[2]
+		if kind == "toggle" then
+			local bool = not not value
+			if raw_flags[key] ~= bool then
+				el:set_toggle(bool)
+			end
+		elseif kind == "dropdown" then
+			el:set_dropdown(value)
+		elseif raw_flags[key] ~= value then
+			if kind == "slider" then
+				el:set_slider(value)
+			elseif kind == "textbox" then
+				el:set_textbox(value)
+			elseif kind == "color" then
+				el:set_colorpicker(value)
+			elseif kind == "transparency" then
+				el:set_colorpicker_transparency(value)
+			elseif kind == "keybind" then
+				el:set_key(value)
+			end
+		end
+	end,
+})
 
 -- > ( global cheat functions )
 
@@ -6015,7 +6051,7 @@ do
 					}
 					create_connection(new_element["on_key_change"], function(key)
 						keybind_data[data]["key"] = key
-						flags[properties["flag"]] = key
+						raw_flags[properties["flag"]] = key
 					end)
 				end
 			elseif element == "colorpicker" then
@@ -6252,6 +6288,30 @@ do
 			end)
 		end
 
+		if not info["fake"] then
+			if new_element["toggle_flag"] then
+				flag_elements[new_element["toggle_flag"]] = { new_element, "toggle" }
+			end
+			if new_element["slider_flag"] then
+				flag_elements[new_element["slider_flag"]] = { new_element, "slider" }
+			end
+			if new_element["textbox_flag"] then
+				flag_elements[new_element["textbox_flag"]] = { new_element, "textbox" }
+			end
+			if new_element["dropdown_flag"] then
+				flag_elements[new_element["dropdown_flag"]] = { new_element, "dropdown" }
+			end
+			if new_element["keybind_flag"] then
+				flag_elements[new_element["keybind_flag"]] = { new_element, "keybind" }
+			end
+			if new_element["color_flag"] then
+				flag_elements[new_element["color_flag"]] = { new_element, "color" }
+			end
+			if new_element["transparency_flag"] then
+				flag_elements[new_element["transparency_flag"]] = { new_element, "transparency" }
+			end
+		end
+
 		new_element["total_y_size"] = total_y_size
 
 		frame["Size"] = udim2_new(1, -20, 0, total_y_size)
@@ -6339,20 +6399,20 @@ do
 	end
 
 	function element:set_textbox(value)
-		flags[self["textbox_flag"]] = value
+		raw_flags[self["textbox_flag"]] = value
 		self["drawings"]["textbox_text"]["Text"] = value == nil and "..." or value == "" and "..." or value
 		self["on_textbox_change"]:Fire(value)
 	end
 
 	function element:set_colorpicker(value)
-		flags[self["color_flag"]] = value
+		raw_flags[self["color_flag"]] = value
 		self["drawings"]["colorpicker_fill"]["Color"] = value
 
 		self["on_color_change"]:Fire(value)
 	end
 
 	function element:set_colorpicker_transparency(value)
-		flags[self["transparency_flag"]] = value
+		raw_flags[self["transparency_flag"]] = value
 		self["drawings"]["colorpicker_fill"]["Transparency"] = -value + 1
 
 		self["on_transparency_change"]:Fire(value)
@@ -6414,7 +6474,7 @@ do
 			end
 		end
 
-		flags[self["dropdown_flag"]] = value
+		raw_flags[self["dropdown_flag"]] = value
 
 		if not no_fire then
 			self["on_dropdown_change"]:Fire(value)
@@ -6446,7 +6506,7 @@ do
 				value[#value + 1] = option
 			else
 				value = { option }
-				flags[self["dropdown_flag"]] = value
+				raw_flags[self["dropdown_flag"]] = value
 			end
 
 			self:set_dropdown(value)
@@ -6489,7 +6549,7 @@ do
 		local flag = self["keybind_flag"]
 
 		if flag then
-			flags[flag] = value
+			raw_flags[flag] = value
 		end
 
 		self["on_key_change"]:Fire(value)
@@ -6593,6 +6653,13 @@ do
 	end
 
 	function element:remove()
+		for _, k in { "toggle_flag", "slider_flag", "dropdown_flag", "textbox_flag", "color_flag", "transparency_flag", "keybind_flag" } do
+			local f = self[k]
+			if f and flag_elements[f] and flag_elements[f][1] == self then
+				flag_elements[f] = nil
+			end
+		end
+
 		local parent = self["parent"]
 		local object = self["frame"]
 
