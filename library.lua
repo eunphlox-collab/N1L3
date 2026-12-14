@@ -6964,7 +6964,7 @@ do
 				})
 				local image = drawing_proxy["new"]("Image", {
 					["Parent"] = inside,
-					["Position"] = udim2_new(0, 7, 0, 7),
+					["Position"] = udim2_new(0, 7, 0, 6),
 					["Size"] = udim2_new(0, 12, 0, 12),
 					["Color"] = color,
 					["Transparency"] = 0,
@@ -6975,7 +6975,7 @@ do
 				})
 				local text = drawing_proxy["new"]("Text", {
 					["Parent"] = inside,
-					["Position"] = udim2_new(0, 25, 0, 6),
+					["Position"] = udim2_new(0, 25, 0, 5),
 					["Color"] = colors["active_text"],
 					["Text"] = text,
 					["Size"] = 12,
