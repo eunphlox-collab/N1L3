@@ -4774,6 +4774,8 @@ do
 				["Visible"] = false,
 			}),
 			["sections"] = {},
+			["ordered_sections"] = { [1] = {}, [2] = {} },
+			["auto_side"] = { [1] = false, [2] = false },
 			["scroll"] = { [1] = 0, [2] = 0 },
 			["target_scroll"] = { [1] = 0, [2] = 0 },
 			["max_y"] = { [1] = 0, [2] = 0 },
@@ -4853,17 +4855,48 @@ do
 			menu.update_layout()
 		end
 
-		new_tab["update_scroll"] = function(self, side)
+		new_tab["update_scroll"] = function(self, side, animate)
+			if self["auto_side"][side] then
+				local y = 0
+				local list = self["ordered_sections"][side]
+				for i = 1, #list do
+					local sec = list[i]
+					sec["auto_y"] = y
+					y += (sec["auto_h"] or 24) + 12
+				end
+				self["max_y"][side] = y > 0 and (y - 12) or 0
+
+				local max_scroll = math["max"](0, self["max_y"][side] - self["frame"]["real_size"]["Y"])
+				local scroll = clamp(self["scroll"][side], 0, max_scroll)
+				self["scroll"][side] = scroll
+
+				for i = 1, #list do
+					local sec = list[i]
+					local pos = udim2_new(side == 1 and 0 or 0.5, side == 1 and 0 or 5, 0, sec["auto_y"] - scroll)
+					if animate then
+						tween(sec["border"], { tween_position = pos }, exponential, out, 0.18)
+					else
+						sec["border"]["Position"] = pos
+					end
+				end
+				return
+			end
+
 			local scroll = self["scroll"][side]
 			for _, sec in self["sections"] do
 				if sec["side"] == side and sec["y_position"] ~= nil then
 					local new_y = sec["y_position"] - scroll
-					sec["border"]["Position"] = udim2_new(
+					local pos = udim2_new(
 						side == 1 and 0 or 0.5,
 						side == 1 and 0 or 5,
 						new_y,
 						sec["y_position"] ~= 0 and 10 or 0
 					)
+					if animate then
+						tween(sec["border"], { tween_position = pos }, exponential, out, 0.18)
+					else
+						sec["border"]["Position"] = pos
+					end
 				end
 			end
 		end
@@ -4872,7 +4905,9 @@ do
 			local frame_obj = new_tab["frame"]
 			local mouse_x = get_mouse_location(user_input_service)["X"]
 			local side = mouse_x < (frame_obj["real_position"]["X"] + frame_obj["real_size"]["X"] * 0.5) and 1 or 2
-			local max_scroll = math["max"](0, new_tab["max_y"][side] - 1)
+			local is_auto = new_tab["auto_side"][side]
+			local max_scroll = is_auto and math["max"](0, new_tab["max_y"][side] - frame_obj["real_size"]["Y"])
+				or math["max"](0, new_tab["max_y"][side] - 1)
 
 			if max_scroll <= 0 then
 				return false
@@ -4898,25 +4933,14 @@ do
 				close_settings(actives["settings"])
 			end
 
-			local next_scroll = clamp(new_tab["scroll"][side] + (is_up and -0.14 or 0.14), 0, max_scroll)
+			local step = is_auto and 60 or 0.14
+			local next_scroll = clamp(new_tab["scroll"][side] + (is_up and -step or step), 0, max_scroll)
 			if next_scroll == new_tab["scroll"][side] then
 				return
 			end
 
 			new_tab["scroll"][side] = next_scroll
-			for _, sec in new_tab["sections"] do
-				if sec["side"] == side and sec["y_position"] ~= nil then
-					local new_y = sec["y_position"] - next_scroll
-					tween(sec["border"], {
-						tween_position = udim2_new(
-							side == 1 and 0 or 0.5,
-							side == 1 and 0 or 5,
-							new_y,
-							sec["y_position"] ~= 0 and 10 or 0
-						),
-					}, exponential, out, 0.18)
-				end
-			end
+			new_tab:update_scroll(side, true)
 		end)
 
 		return new_tab
@@ -4993,13 +5017,8 @@ do
 	local section = {}
 	section["__index"] = section
 
-	function group:create_section(tab_name, name, side, size, y_position)
-		local tab = self["tabs"][tab_name]
-		if not tab then
-			return nil
-		end
-
-		local tab_frame = tab["frame"]
+	local tab_frame = tab["frame"]
+		local auto_size = size == nil
 		local y_position = y_position or 0
 
 		local new_section = setmetatable({
@@ -5008,19 +5027,24 @@ do
 			["side"] = side,
 			["size"] = size,
 			["y_position"] = y_position,
-			["total_y_size"] = 8,
+			["auto_size"] = auto_size,
+			["auto_h"] = auto_size and 24 or nil,
+			["auto_y"] = 0,
+			["total_y_size"] = 7,
 			["elements"] = {},
 		}, section)
 
 		local section_border = drawing_proxy["new"]("Image", {
 			["Parent"] = tab_frame,
-			["Position"] = udim2_new(
-				side == 1 and 0 or 0.5,
-				side == 1 and 0 or 5,
-				y_position,
-				y_position ~= 0 and 10 or 0
-			),
-			["Size"] = udim2_new(0.5, -5, size, y_position ~= 0 and -10 or 0),
+			["Position"] = auto_size and udim2_new(side == 1 and 0 or 0.5, side == 1 and 0 or 5, 0, 0)
+				or udim2_new(
+					side == 1 and 0 or 0.5,
+					side == 1 and 0 or 5,
+					y_position,
+					y_position ~= 0 and 10 or 0
+				),
+			["Size"] = auto_size and udim2_new(0.5, -5, 0, 24)
+				or udim2_new(0.5, -5, size, y_position ~= 0 and -10 or 0),
 			["Color"] = menu["colors"]["border"],
 			["Transparency"] = 1,
 			["Rounding"] = 4,
@@ -5089,9 +5113,15 @@ do
 
 		tab["sections"][name] = new_section
 
-		local end_y = y_position + size
-		if end_y > tab["max_y"][side] then
-			tab["max_y"][side] = end_y
+		if auto_size then
+			tab["auto_side"][side] = true
+			local list = tab["ordered_sections"][side]
+			list[#list + 1] = new_section
+		else
+			local end_y = y_position + size
+			if end_y > tab["max_y"][side] then
+				tab["max_y"][side] = end_y
+			end
 		end
 
 		tab:update_scroll(side)
@@ -6852,6 +6882,11 @@ do
 		if not self["side"] then
 			self["border"]["Size"] = udim2_new(0, 170, 0, self["total_y_size"] + 7)
 			self["inside"]["Size"] = udim2_new(1, -2, 1, -2)
+		elseif self["auto_size"] then
+			local h = math["max"](24, self["total_y_size"] + 3)
+			self["auto_h"] = h
+			self["border"]["Size"] = udim2_new(0.5, -5, 0, h)
+			self["tab"]:update_scroll(self["side"])
 		end
 
 		return new_element
@@ -6869,17 +6904,33 @@ do
 			end
 		end
 
+		self["total_y_size"] = total_size
+
 		if not self["side"] then
 			self["border"]["Size"] = udim2_new(0, 170, 0, total_size + 7)
 			self["inside"]["Size"] = udim2_new(1, -2, 1, -2)
+		elseif self["auto_size"] then
+			local h = math["max"](24, total_size + 3)
+			self["auto_h"] = h
+			self["border"]["Size"] = udim2_new(0.5, -5, 0, h)
+			self["tab"]:update_scroll(self["side"])
 		end
-
-		self["total_y_size"] = total_size
 	end
 
 	function section:destroy()
 		if not self["border"] then
 			return
+		end
+		local tab = self["tab"]
+		local side = self["side"]
+		if tab and side and tab["ordered_sections"] then
+			local list = tab["ordered_sections"][side]
+			for i = 1, #list do
+				if list[i] == self then
+					remove(list, i)
+					break
+				end
+			end
 		end
 		for _, element in self["elements"] do
 			element:remove()
@@ -6890,6 +6941,9 @@ do
 				drawing["Destroy"](drawing)
 				self[_] = nil
 			end
+		end
+		if tab and side and tab["update_scroll"] then
+			tab:update_scroll(side)
 		end
 	end
 
