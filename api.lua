@@ -128,7 +128,7 @@ if not LPH_OBFUSCATED then
         return object
     end
 
-    local __UI_SCALE = 1.2
+    local __UI_SCALE = 1.1
 
     local __SGUI = Drawing2.CreateInstance("ScreenGui", {
         IgnoreGuiInset = true,
