@@ -4786,7 +4786,7 @@ do
 
 		local clip_frame = drawing_proxy["new"]("Square", {
 			["Parent"] = new_tab["frame"],
-			["Position"] = udim2_new(0, 0, 0, -10),
+			["Position"] = udim2_new(0, -2, 0, -10),
 			["Size"] = udim2_new(1, 0, 1, 10),
 			["Filled"] = true,
 			["Transparency"] = 0,
