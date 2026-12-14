@@ -800,16 +800,21 @@ do
 			if parent then
 				local parent_size = parent["real_size"]
 				local parent_rsize = parent["render_size"]
+				local pos = proxy["position"]
+				local base_x = (pos["X"]["Scale"] > 0 and pos["X"]["Scale"] + size["X"]["Scale"] == 1)
+						and (parent_rsize["X"] - round_px(parent_rsize["X"] * pos["X"]["Scale"]))
+					or round_px(parent_rsize["X"] * size["X"]["Scale"])
+				local base_y = (pos["Y"]["Scale"] > 0 and pos["Y"]["Scale"] + size["Y"]["Scale"] == 1)
+						and (parent_rsize["Y"] - round_px(parent_rsize["Y"] * pos["Y"]["Scale"]))
+					or round_px(parent_rsize["Y"] * size["Y"]["Scale"])
 
 				real_size = vector2_new(
 					(parent_size["X"] * size["X"]["Scale"]) + size["X"]["Offset"],
 					(parent_size["Y"] * size["Y"]["Scale"]) + size["Y"]["Offset"]
 				)
 				render_size = vector2_new(
-					round_px(parent_rsize["X"] * size["X"]["Scale"])
-						+ scale_size_off(size["X"]["Offset"], size["X"]["Scale"], s),
-					round_px(parent_rsize["Y"] * size["Y"]["Scale"])
-						+ scale_size_off(size["Y"]["Offset"], size["Y"]["Scale"], s)
+					base_x + scale_size_off(size["X"]["Offset"], size["X"]["Scale"], s),
+					base_y + scale_size_off(size["Y"]["Offset"], size["Y"]["Scale"], s)
 				)
 			else
 				real_size = vector2_new(size["X"]["Offset"], size["Y"]["Offset"])
@@ -835,6 +840,9 @@ do
 			if property == "Position" or property == "tween_position" then
 				self["position"] = value
 				update_proxy_position(self, value)
+				if type(self["size"]) ~= "number" and not self["skip"] and (self["size"]["X"]["Scale"] ~= 0 or self["size"]["Y"]["Scale"] ~= 0) then
+					update_proxy_size(self, self["size"])
+				end
 			elseif property == "Parent" then
 				if value then
 					local children = value["children"]
@@ -1970,6 +1978,8 @@ do
 					_ == "slider_fill" and half_transparency
 						or _ == "slider_line" and half_transparency
 						or _ == "checkmark" and (flags[element["toggle_flag"]] and half_transparency or hide_transparency)
+						or _ == "toggle_glow" and (raw_flags[element["toggle_flag"]] and { Transparency = 0.22 } or hide_transparency)
+						or _ == "slider_glow" and (raw_flags[element["slider_flag"]] > element["slider_min"] and { Transparency = 0.22 } or hide_transparency)
 						or _ == "colorpicker_transparency" and {
 							Transparency = -flags[element["transparency_flag"]] + 1,
 						}
@@ -4389,6 +4399,8 @@ do
 									_ == "slider_fill" and half_transparency
 										or _ == "slider_line" and half_transparency
 										or _ == "checkmark" and (flags[element["toggle_flag"]] and half_transparency or hide_transparency)
+										or _ == "toggle_glow" and (menu_open and raw_flags[element["toggle_flag"]] and { Transparency = 0.22 } or hide_transparency)
+										or _ == "slider_glow" and (menu_open and raw_flags[element["slider_flag"]] > element["slider_min"] and { Transparency = 0.22 } or hide_transparency)
 										or _ == "colorpicker_transparency" and (menu_open and {
 											Transparency = -flags[element["transparency_flag"]] + 1,
 										} or transparency)
@@ -4786,7 +4798,7 @@ do
 
 		local clip_frame = drawing_proxy["new"]("Square", {
 			["Parent"] = new_tab["frame"],
-			["Position"] = udim2_new(0, -2, 0, -10),
+			["Position"] = udim2_new(0, 0, 0, -10),
 			["Size"] = udim2_new(1, 0, 1, 10),
 			["Filled"] = true,
 			["Transparency"] = 0,
@@ -5765,6 +5777,19 @@ do
 					["Visible"] = true,
 				})
 
+				local toggle_glow = drawing_proxy["new"]("Image", {
+					["Parent"] = toggle_border,
+					["Position"] = udim2_new(0, -6, 0, -6),
+					["Size"] = udim2_new(1, 12, 1, 12),
+					["Data"] = shadow_image_data,
+					["Rounding"] = 0,
+					["Color"] = menu["colors"]["accent"],
+					["Transparency"] = 0,
+					["ZIndex"] = zindex,
+					["Visible"] = true,
+				})
+
+				new_element["drawings"]["toggle_glow"] = toggle_glow
 				new_element["drawings"]["toggle_border"] = toggle_border
 				new_element["drawings"]["toggle_inside"] = toggle_inside
 				new_element["drawings"]["checkmark"] = checkmark
@@ -5860,6 +5885,19 @@ do
 					["Visible"] = true,
 				})
 
+				local slider_glow = drawing_proxy["new"]("Image", {
+					["Parent"] = slider_border,
+					["Position"] = udim2_new(0, -6, 0, -5),
+					["Size"] = udim2_new(0, 12, 1, 10),
+					["Data"] = shadow_image_data,
+					["Rounding"] = 0,
+					["Color"] = menu["colors"]["accent"],
+					["Transparency"] = 0,
+					["ZIndex"] = zindex,
+					["Visible"] = true,
+				})
+
+				new_element["drawings"]["slider_glow"] = slider_glow
 				new_element["drawings"]["slider_border"] = slider_border
 				new_element["drawings"]["slider_inside"] = slider_inside
 				new_element["drawings"]["slider_fill"] = slider_fill
@@ -6512,6 +6550,9 @@ do
 			0.2
 		)
 		tween(drawings["checkmark"], { Transparency = value and 0.5 or 0 }, exponential, out, 0.2)
+		if drawings["toggle_glow"] then
+			tween(drawings["toggle_glow"], { Transparency = value and 0.22 or 0 }, exponential, out, 0.2)
+		end
 
 		raw_flags[self["toggle_flag"]] = value
 		self["on_toggle_change"]:Fire(value)
@@ -6523,13 +6564,23 @@ do
 		local min = self["slider_min"]
 		value = clamp(value, min, max)
 
+		local ratio = max > min and (value - min) / (max - min) or 0
 		tween(
 			drawings["slider_fill"],
-			{ tween_size = udim2_new((value - min) / (max - min), value == max and -2 or 0, 1, -2) },
+			{ tween_size = udim2_new(ratio, value == max and -2 or 0, 1, -2) },
 			exponential,
 			out,
 			0.2
 		)
+		if drawings["slider_glow"] then
+			tween(
+				drawings["slider_glow"],
+				{ tween_size = udim2_new(ratio, 12, 1, 10), Transparency = value > min and 0.22 or 0 },
+				exponential,
+				out,
+				0.2
+			)
+		end
 
 		local text = drawings["slider_text"]
 		if value == min then
@@ -7194,6 +7245,14 @@ do
 							if checkmark then
 								checkmark["Color"] = color
 							end
+
+							if drawings["toggle_glow"] then
+								drawings["toggle_glow"]["Color"] = color
+							end
+
+							if drawings["slider_glow"] then
+								drawings["slider_glow"]["Color"] = color
+							end
 						end
 					end
 				end
@@ -7215,6 +7274,14 @@ do
 
 					if checkmark then
 						checkmark["Color"] = color
+					end
+
+					if drawings["toggle_glow"] then
+						drawings["toggle_glow"]["Color"] = color
+					end
+
+					if drawings["slider_glow"] then
+						drawings["slider_glow"]["Color"] = color
 					end
 				end
 			end
