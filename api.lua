@@ -128,16 +128,29 @@ if not LPH_OBFUSCATED then
         return object
     end
 
-    local __ROOT = Drawing2.CreateInstance("ScreenGui", {
+    local __UI_SCALE = 1.2
+
+    local __SGUI = Drawing2.CreateInstance("ScreenGui", {
         IgnoreGuiInset = true,
         DisplayOrder = 10,
         Name = HttpService:GenerateGUID(false),
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
         Parent = cloneref(gethui())
     })
-  
 
-    Drawing2.sgui = __ROOT
+    local __ROOT = Drawing2.CreateInstance("Frame", {
+        Size = udim2New(1, 0, 1, 0),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Parent = __SGUI
+    }, {
+        Drawing2.CreateInstance("UIScale", {
+            Scale = __UI_SCALE
+        })
+    })
+
+    Drawing2.scale = __UI_SCALE
+    Drawing2.sgui = __SGUI
     
     function Drawing2._UNLOADCache()
         for idx, object in Drawing2.__OBJECT_CACHE do
