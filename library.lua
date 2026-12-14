@@ -945,15 +945,26 @@ do
 
 		local s = menu["ui_scale"] or 1
 		local mul = strength or 1.6
+		local blur_px = floor((blur or 8) * s + 0.5)
+		local spread_px = floor((spread or 1) * s + 0.5)
 		local shadow = create_instance("UIShadow", {
 			["Color"] = menu["colors"]["accent"],
-			["BlurRadius"] = UDim.new(0, floor((blur or 8) * s + 0.5)),
-			["Spread"] = UDim.new(0, floor((spread or 1) * s + 0.5)),
+			["Spread"] = udim2_new(0, spread_px, 0, spread_px),
 			["Offset"] = udim2_new(0, 0, 0, 0),
 			["Transparency"] = 1,
 			["Enabled"] = false,
 			["Parent"] = parent_obj,
 		})
+		pcall(function()
+			local br_type = typeof(shadow["BlurRadius"])
+			if br_type == "UDim" then
+				shadow["BlurRadius"] = UDim.new(0, blur_px)
+			elseif br_type == "UDim2" then
+				shadow["BlurRadius"] = udim2_new(0, blur_px, 0, blur_px)
+			else
+				shadow["BlurRadius"] = blur_px
+			end
+		end)
 		pcall(function()
 			shadow["ShowBehindParent"] = false
 		end)
