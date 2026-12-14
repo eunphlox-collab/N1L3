@@ -5010,7 +5010,7 @@ do
 			["side"] = side,
 			["size"] = size,
 			["y_position"] = y_position,
-			["total_y_size"] = 10,
+			["total_y_size"] = 9,
 			["elements"] = {},
 		}, section)
 
@@ -5076,7 +5076,7 @@ do
 		local element_holder = drawing_proxy["new"]("Square", {
 			["Parent"] = section_inside,
 			["Position"] = udim2_new(0, 10, 0, 10),
-			["Size"] = udim2_new(1, -20, 1, -20),
+			["Size"] = udim2_new(1, -20, 1, -19),
 			["Transparency"] = 0,
 			["Filled"] = true,
 			["Visible"] = true,
@@ -6861,7 +6861,7 @@ do
 
 	function section:recalculate_size()
 		local elements = self["elements"]
-		local total_size = 10
+		local total_size = self["side"] and 9 or 10
 
 		for i = 1, #elements do
 			local element = elements[i]
