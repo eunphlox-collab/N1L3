@@ -30,7 +30,8 @@ if not LPH_OBFUSCATED then
   
     local string = {
         format = clonefunction(string.format),
-        sub = clonefunction(string.sub)
+        sub = clonefunction(string.sub),
+        byte = clonefunction(string.byte)
     }
   
     local udim2New = clonefunction(UDim2.new)
@@ -47,6 +48,7 @@ if not LPH_OBFUSCATED then
     Drawing2.__CLASSES = {}
     Drawing2.__OBJECT_CACHE = {}
     Drawing2.__IMAGE_CACHE = {}
+    Drawing2.__IMAGE_SIZE = {}
   
     Drawing2.Font = {
         Count = 0,
@@ -128,9 +130,9 @@ if not LPH_OBFUSCATED then
         return object
     end
 
-    local __UI_SCALE = 1.1
+    local __UI_SCALE = 1.07
 
-    local __SGUI = Drawing2.CreateInstance("ScreenGui", {
+    local __ROOT = Drawing2.CreateInstance("ScreenGui", {
         IgnoreGuiInset = true,
         DisplayOrder = 10,
         Name = HttpService:GenerateGUID(false),
@@ -138,19 +140,8 @@ if not LPH_OBFUSCATED then
         Parent = cloneref(gethui())
     })
 
-    local __ROOT = Drawing2.CreateInstance("Frame", {
-        Size = udim2New(1, 0, 1, 0),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        Parent = __SGUI
-    }, {
-        Drawing2.CreateInstance("UIScale", {
-            Scale = __UI_SCALE
-        })
-    })
-
     Drawing2.scale = __UI_SCALE
-    Drawing2.sgui = __SGUI
+    Drawing2.sgui = __ROOT
     
     function Drawing2._UNLOADCache()
         for idx, object in Drawing2.__OBJECT_CACHE do
@@ -703,9 +694,9 @@ if not LPH_OBFUSCATED then
         elseif property == "Color" then
             self.__OBJECT.ImageColor3 = value
         elseif property == "Position" then
-            self.__OBJECT.Position = fromOffset(value.X, value.Y)
+            self:__UPDATE_LAYOUT()
         elseif property == "Size" then
-            self.__OBJECT.Size = fromOffset(value.X, value.Y)
+            self:__UPDATE_LAYOUT()
         elseif property == "Transparency" then
             self.__OBJECT.ImageTransparency = clamp(1 - value, 0, 1)
         elseif property == "Visible" then
@@ -725,6 +716,29 @@ if not LPH_OBFUSCATED then
         return "Drawing2"
     end
   
+    function Image:__UPDATE_LAYOUT()
+        local Properties = self.__PROPERTIES
+        local object = self.__OBJECT
+        local pos = Properties.Position
+        local size = Properties.Size
+        local native = Drawing2.__IMAGE_SIZE[Properties.Data]
+
+        if native and native.X >= 4 and native.X <= 16 and native.Y >= 4 and native.Y <= 16 and size.X > 0 and size.Y > 0 then
+            local factor = max(1, floor(math.min(size.X / native.X, size.Y / native.Y)))
+            local drawW = native.X * factor
+            local drawH = native.Y * factor
+            local ox = floor((size.X - drawW) * 0.5)
+            local oy = floor((size.Y - drawH) * 0.5)
+            object.ResampleMode = Enum.ResamplerMode.Pixelated
+            object.Position = fromOffset(pos.X + ox, pos.Y + oy)
+            object.Size = fromOffset(drawW, drawH)
+        else
+            object.ResampleMode = Enum.ResamplerMode.Default
+            object.Position = fromOffset(pos.X, pos.Y)
+            object.Size = fromOffset(size.X, size.Y)
+        end
+    end
+
     function Image:__SET_IMAGE(data, isUri)
         task.spawn(function()
             if isUri then
@@ -741,14 +755,23 @@ if not LPH_OBFUSCATED then
                 local TempPath = HttpService:GenerateGUID(false)
   
                 writefile(TempPath, data)
-                Drawing2.__IMAGE_CACHE[data] = getcustomasset(TempPath)
+                local asset = getcustomasset(TempPath)
+                Drawing2.__IMAGE_CACHE[data] = asset
                 delfile(TempPath)
+
+                if type(data) == "string" and #data >= 24 and string.sub(data, 2, 4) == "PNG" then
+                    local b1, b2, b3, b4, b5, b6, b7, b8 = string.byte(data, 17, 24)
+                    local w = b1 * 16777216 + b2 * 65536 + b3 * 256 + b4
+                    local h = b5 * 16777216 + b6 * 65536 + b7 * 256 + b8
+                    Drawing2.__IMAGE_SIZE[asset] = vector2New(w, h)
+                end
             end
   
             local object = self.__OBJECT
   
             self.__PROPERTIES.Data = Drawing2.__IMAGE_CACHE[data]
             object.Image = Drawing2.__IMAGE_CACHE[data]
+            self:__UPDATE_LAYOUT()
   
             object["Visible"] = true
             
