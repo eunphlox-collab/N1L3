@@ -595,8 +595,10 @@ do
 				local proxy = setmetatable({
 					["position"] = udim2_new(0, 0, 0, 0),
 					["real_position"] = vector2_new(0, 0),
+					["render_position"] = vector2_new(0, 0),
 					["size"] = class == "Text" and 12 or udim2_new(0, 0, 0, 0),
 					["real_size"] = class == "Text" and 12 or vector2_new(0, 0),
+					["render_size"] = class == "Text" and 12 or vector2_new(0, 0),
 					["object"] = object,
 					["children"] = {},
 					["parent"] = false,
@@ -604,6 +606,7 @@ do
 					["clip_container"] = false,
 					["is_clip_container"] = properties["is_clip_container"] or false,
 					["no_clip"] = properties["no_clip"] or false,
+					["no_scale"] = properties["no_scale"] or false,
 					["is_rendering"] = false,
 					["skip"] = class == "Circle",
 					["visible"] = false,
@@ -621,7 +624,7 @@ do
 				properties["ZIndex"] = z_index and z_index + 20 or 20
 
 				for property, value in properties do
-					if property ~= "is_clip_container" and property ~= "no_clip" then
+					if property ~= "is_clip_container" and property ~= "no_clip" and property ~= "no_scale" then
 						proxy[property] = value
 					end
 				end
@@ -634,8 +637,10 @@ do
 			local proxy = setmetatable({
 				["position"] = udim2_new(0, 0, 0, 0),
 				["real_position"] = vector2_new(0, 0),
+				["render_position"] = vector2_new(0, 0),
 				["size"] = class == "Text" and 12 or udim2_new(0, 0, 0, 0),
 				["real_size"] = class == "Text" and 12 or vector2_new(0, 0),
+				["render_size"] = class == "Text" and 12 or vector2_new(0, 0),
 				["object"] = object,
 				["children"] = {},
 				["parent"] = false,
@@ -643,6 +648,7 @@ do
 				["clip_container"] = false,
 				["is_clip_container"] = properties["is_clip_container"] or false,
 				["no_clip"] = properties["no_clip"] or false,
+				["no_scale"] = properties["no_scale"] or false,
 				["is_rendering"] = false,
 				["skip"] = class == "Circle",
 				["visible"] = false,
@@ -655,7 +661,7 @@ do
 			properties["ZIndex"] = z_index and z_index + 20 or 20
 
 			for property, value in properties do
-				if property ~= "is_clip_container" and property ~= "no_clip" then
+				if property ~= "is_clip_container" and property ~= "no_clip" and property ~= "no_scale" then
 					proxy[property] = value
 				end
 			end
@@ -669,6 +675,34 @@ do
 	do
 		local rawget = rawget
 		local type = type
+
+		local function round_px(n)
+			return floor(n + 0.5)
+		end
+
+		local function get_scale(proxy)
+			return rawget(proxy, "no_scale") and 1 or (menu["ui_scale"] or 1)
+		end
+
+		local function scale_pos_off(n, s)
+			if n == 0 or s == 1 or n == 1 or n == -1 then
+				return n
+			end
+			return round_px(n * s)
+		end
+
+		local function scale_size_off(n, scale_comp, s)
+			if n == 0 or s == 1 then
+				return n
+			end
+			if scale_comp == 1 and (n == -2 or n == -1) then
+				return n
+			end
+			if scale_comp == 0 and (n == 1 or n == -1) then
+				return n
+			end
+			return round_px(n * s)
+		end
 
 		local update_proxy_clip
 		update_proxy_clip = LPH_NO_VIRTUALIZE(function(proxy, clip_parent)
@@ -691,22 +725,41 @@ do
 		local update_proxy_position
 		update_proxy_position = LPH_NO_VIRTUALIZE(function(proxy, position)
 			local parent = rawget(proxy, "parent")
-			local real_position = parent and parent["real_position"]
-				or vector2_new(position["X"]["Offset"], position["Y"]["Offset"])
+			local s = get_scale(proxy)
+			local real_position
+			local render_position
 
 			if parent then
 				local parent_position = parent["real_position"]
 				local real_parent_size = parent["real_size"]
+				local parent_rpos = parent["render_position"]
+				local parent_rsize = parent["render_size"]
 
 				real_position = vector2_new(
 					(parent_position["X"] + real_parent_size["X"] * position["X"]["Scale"]) + position["X"]["Offset"],
 					(parent_position["Y"] + real_parent_size["Y"] * position["Y"]["Scale"]) + position["Y"]["Offset"]
 				)
+				render_position = vector2_new(
+					parent_rpos["X"]
+						+ round_px(parent_rsize["X"] * position["X"]["Scale"])
+						+ scale_pos_off(position["X"]["Offset"], s),
+					parent_rpos["Y"]
+						+ round_px(parent_rsize["Y"] * position["Y"]["Scale"])
+						+ scale_pos_off(position["Y"]["Offset"], s)
+				)
+			else
+				real_position = vector2_new(position["X"]["Offset"], position["Y"]["Offset"])
+				render_position = vector2_new(
+					round_px(position["X"]["Offset"] * s),
+					round_px(position["Y"]["Offset"] * s)
+				)
 			end
 
 			local clip_parent = rawget(proxy, "clip_parent")
-			proxy["object"]["Position"] = clip_parent and (real_position - clip_parent["real_position"]) or real_position
+			proxy["object"]["Position"] = clip_parent and (render_position - clip_parent["render_position"])
+				or render_position
 			proxy["real_position"] = real_position
+			proxy["render_position"] = render_position
 
 			local children = proxy["children"]
 			for i = 1, #children do
@@ -742,26 +795,40 @@ do
 			end
 
 			local parent = rawget(proxy, "parent")
-			local real_size = parent and parent["real_size"] or vector2_new(size["X"]["Offset"], size["Y"]["Offset"])
+			local s = get_scale(proxy)
+			local real_size
+			local render_size
 
 			if parent then
 				local parent_size = parent["real_size"]
+				local parent_rsize = parent["render_size"]
 
 				real_size = vector2_new(
 					(parent_size["X"] * size["X"]["Scale"]) + size["X"]["Offset"],
 					(parent_size["Y"] * size["Y"]["Scale"]) + size["Y"]["Offset"]
 				)
+				render_size = vector2_new(
+					round_px(parent_rsize["X"] * size["X"]["Scale"])
+						+ scale_size_off(size["X"]["Offset"], size["X"]["Scale"], s),
+					round_px(parent_rsize["Y"] * size["Y"]["Scale"])
+						+ scale_size_off(size["Y"]["Offset"], size["Y"]["Scale"], s)
+				)
+			else
+				real_size = vector2_new(size["X"]["Offset"], size["Y"]["Offset"])
+				render_size = vector2_new(
+					scale_size_off(size["X"]["Offset"], 0, s),
+					scale_size_off(size["Y"]["Offset"], 0, s)
+				)
 			end
 
-			proxy["object"]["Size"] = real_size
+			proxy["object"]["Size"] = render_size
 			proxy["real_size"] = real_size
+			proxy["render_size"] = render_size
 
 			local children = proxy["children"]
 			for i = 1, #children do
 				local child = children[i]
-				local old = child["real_size"]
 				update_proxy_size(child, child["size"])
-
 				update_proxy_position(child, child["position"])
 			end
 		end)
@@ -795,6 +862,12 @@ do
 			elseif property == "Visible" then
 				self["visible"] = value
 				update_proxy_visibility(self, value)
+			elseif property == "Size" and type(value) == "number" then
+				local s = get_scale(self)
+				self["size"] = value
+				self["real_size"] = value
+				self["render_size"] = round_px(value * s)
+				self["object"]["Size"] = self["render_size"]
 			elseif
 				(property == "Size" or property == "tween_size")
 				and type(value) ~= "number"
@@ -802,16 +875,29 @@ do
 			then
 				self["size"] = value
 				update_proxy_size(self, value)
+			elseif property == "Rounding" or property == "Radius" or property == "Thickness" then
+				local s = get_scale(self)
+				self["object"][property] = (value == 0 or value == 1) and value or round_px(value * s)
 			else
 				self["object"][property] = value
 			end
 		end
 
 		function drawing_proxy:__index(property)
-			return property == "tween_size" and self["size"]
-				or property == "tween_position" and self["position"]
-				or property == "Destroy" and self["destroy"]
-				or self["object"][property]
+			if property == "tween_size" then
+				return self["size"]
+			elseif property == "tween_position" then
+				return self["position"]
+			elseif property == "Destroy" then
+				return self["destroy"]
+			elseif property == "Size" then
+				return self["real_size"]
+			elseif property == "Position" then
+				return self["real_position"]
+			elseif property == "TextBounds" then
+				return self["object"]["TextBounds"] / get_scale(self)
+			end
+			return self["object"][property]
 		end
 	end
 
@@ -856,6 +942,7 @@ do
 		["Transparency"] = 0,
 		["ZIndex"] = 999999,
 		["Visible"] = true,
+		["no_scale"] = true,
 	})
 
 	if type(cursor["object"]) == "table" and rawget(cursor["object"], "__OBJECT") then
@@ -1181,7 +1268,7 @@ do
 
 	local list_inside = drawing_proxy["new"]("Image", {
 		["Position"] = udim2_new(0, 1, 0, 1),
-		["Size"] = udim2_new(0, 72, 0, 18),
+		["Size"] = udim2_new(1, -2, 1, -2),
 		["Color"] = color3_fromrgb(15, 15, 15),
 		["Transparency"] = 0,
 		["Rounding"] = 4,
@@ -2347,7 +2434,7 @@ do
 
 		keybind_border["Size"] = udim2_new(0, size, 0, 12)
 		keybind_border["Position"] = udim2_new(1, -size, 0, 0)
-		keybind_inside["Size"] = udim2_new(0, size - 2, 0, 10)
+		keybind_inside["Size"] = udim2_new(1, -2, 1, -2)
 		keybind_text["Position"] = udim2_new(0, (size - 2) / 2, 0, -2)
 
 		context_action_service:BindAction(context_action_typing_core, function()
@@ -2451,7 +2538,7 @@ do
 
 		local options = element["options"]
 		dropdown_border["Size"] = udim2_new(0, size["X"], 0, (8 + #options * 12))
-		dropdown_inside["Size"] = udim2_new(0, size["X"] - 2, 0, (8 + #options * 12) - 2)
+		dropdown_inside["Size"] = udim2_new(1, -2, 1, -2)
 
 		local selected_options = raw_flags[element["dropdown_flag"]]
 
@@ -3141,7 +3228,7 @@ do
 		end
 
 		context_border["Size"] = udim2_new(0, textbounds + 25, 0, y_position + 2)
-		context_inside["Size"] = udim2_new(0, textbounds + 23, 0, y_position)
+		context_inside["Size"] = udim2_new(1, -2, 1, -2)
 
 		for i = 1, #buttons do
 			context_buttons[buttons[i]]["frame"]["Size"] = udim2_new(1, 0, 0, 16)
@@ -6053,7 +6140,7 @@ do
 
 				keybind_border["Size"] = udim2_new(0, size, 0, 12)
 				keybind_border["Position"] = udim2_new(1, -size, 0, 0)
-				keybind_inside["Size"] = udim2_new(0, size - 2, 0, 10)
+				keybind_inside["Size"] = udim2_new(1, -2, 1, -2)
 
 				new_element["drawings"]["keybind_border"] = keybind_border
 				new_element["drawings"]["keybind_inside"] = keybind_inside
@@ -6577,7 +6664,7 @@ do
 
 		keybind_border["Size"] = udim2_new(0, size, 0, 12)
 		keybind_border["Position"] = udim2_new(1, -size, 0, 0)
-		keybind_inside["Size"] = udim2_new(0, size - 2, 0, 10)
+		keybind_inside["Size"] = udim2_new(1, -2, 1, -2)
 		keybind_text["Position"] = udim2_new(0, (size - 2) / 2, 0, -2)
 
 		local flag = self["keybind_flag"]
