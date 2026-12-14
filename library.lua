@@ -1503,7 +1503,7 @@ do
 		end
 	end
 
-	local offset = 0
+	local offset = 1
 
 	ui_state["format_bind_name"] = function(kb, el)
 		local k = kb["key"]
