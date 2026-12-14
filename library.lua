@@ -1003,8 +1003,8 @@ do
 		["Color"] = color3_fromrgb(255, 255, 255),
 		["Text"] = getgenv().script_name or "juju",
 		["Parent"] = logo,
-		["Position"] = udim2_new(1, 5, 0, 3),
-		["Size"] = 14,
+		["Position"] = udim2_new(1, 5, 0, 1),
+		["Size"] = 16,
 		["Visible"] = true,
 		["Transparency"] = 1,
 	})
@@ -1014,8 +1014,8 @@ do
 		["Color"] = menu["colors"]["accent"],
 		["Text"] = getgenv().script_version or "live",
 		["Parent"] = logo,
-		["Position"] = udim2_new(1, 5, 0, 19),
-		["Size"] = 14,
+		["Position"] = udim2_new(1, 5, 0, 18),
+		["Size"] = 16,
 		["Visible"] = true,
 		["Transparency"] = 1,
 	})
