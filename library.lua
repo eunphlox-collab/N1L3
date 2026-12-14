@@ -4799,7 +4799,7 @@ do
 		local clip_frame = drawing_proxy["new"]("Square", {
 			["Parent"] = new_tab["frame"],
 			["Position"] = udim2_new(0, 0, 0, -10),
-			["Size"] = udim2_new(1, 0, 1, 10),
+			["Size"] = udim2_new(1, 3, 1, 10),
 			["Filled"] = true,
 			["Transparency"] = 0,
 			["ZIndex"] = 2,
@@ -6951,7 +6951,7 @@ do
 
 	function section:recalculate_size()
 		local elements = self["elements"]
-		local total_size = self["side"] and 8 or 10
+		local total_size = self["side"] and 7 or 10
 
 		for i = 1, #elements do
 			local element = elements[i]
