@@ -1503,7 +1503,7 @@ do
 		end
 	end
 
-	local offset = identifyexecutor() == "AWP" and 1 or 2
+	local offset = 0
 
 	ui_state["format_bind_name"] = function(kb, el)
 		local k = kb["key"]
@@ -1658,7 +1658,7 @@ do
 			local text_bounds = value_text["TextBounds"]["X"]
 			local x_size = text_bounds + keybind_text["TextBounds"]["X"] + 18
 
-			keybind_text["Position"] = udim2_new(0, text_bounds + 13, 0, 2)
+			keybind_text["Position"] = udim2_new(0, text_bounds + 13, 0, offset)
 			keybind_frame["Size"] = udim2_new(0, x_size, 0, 18)
 			keybind_inside["Size"] = udim2_new(1, -2, 1, -2)
 
@@ -5010,7 +5010,7 @@ do
 			["side"] = side,
 			["size"] = size,
 			["y_position"] = y_position,
-			["total_y_size"] = 9,
+			["total_y_size"] = 8,
 			["elements"] = {},
 		}, section)
 
@@ -6861,7 +6861,7 @@ do
 
 	function section:recalculate_size()
 		local elements = self["elements"]
-		local total_size = self["side"] and 9 or 10
+		local total_size = self["side"] and 8 or 10
 
 		for i = 1, #elements do
 			local element = elements[i]
@@ -6966,7 +6966,7 @@ do
 				})
 				local image = drawing_proxy["new"]("Image", {
 					["Parent"] = inside,
-					["Position"] = udim2_new(0, 5, 0, 5),
+					["Position"] = udim2_new(0, 7, 0, 7),
 					["Size"] = udim2_new(0, 12, 0, 12),
 					["Color"] = color,
 					["Transparency"] = 0,
@@ -6977,7 +6977,7 @@ do
 				})
 				local text = drawing_proxy["new"]("Text", {
 					["Parent"] = inside,
-					["Position"] = udim2_new(0, 26, 0, 5),
+					["Position"] = udim2_new(0, 25, 0, 6),
 					["Color"] = colors["active_text"],
 					["Text"] = text,
 					["Size"] = 12,
