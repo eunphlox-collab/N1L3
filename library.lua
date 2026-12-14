@@ -1574,7 +1574,7 @@ do
 			local x_size = keybind_text["TextBounds"]["X"] + 26
 
 			keybind_frame["Size"] = udim2_new(0, x_size, 0, 18)
-			keybind_inside["Size"] = udim2_new(0, x_size - 2, 0, 16)
+			keybind_inside["Size"] = udim2_new(1, -2, 1, -2)
 
 			local shadow_size = floor(x_size / 11)
 			keybind_shadow["Size"] = udim2_new(1, shadow_size - 1, 1, 4)
@@ -1776,7 +1776,7 @@ do
 
 			local text_bounds = value_text["TextBounds"]["X"]
 			x_size = text_bounds + keybind_text["TextBounds"]["X"] + 18
-			keybind_text["Position"] = udim2_new(0, text_bounds + 13, 0, 2)
+			keybind_text["Position"] = udim2_new(0, text_bounds + 13, 0, offset)
 		else
 			x_size = keybind_text["TextBounds"]["X"] + 26
 		end
@@ -5017,7 +5017,13 @@ do
 	local section = {}
 	section["__index"] = section
 
-	local tab_frame = tab["frame"]
+	function group:create_section(tab_name, name, side, size, y_position)
+		local tab = self["tabs"][tab_name]
+		if not tab then
+			return nil
+		end
+
+		local tab_frame = tab["frame"]
 		local auto_size = size == nil
 		local y_position = y_position or 0
 
