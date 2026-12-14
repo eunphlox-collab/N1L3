@@ -1660,7 +1660,7 @@ do
 
 			keybind_text["Position"] = udim2_new(0, text_bounds + 13, 0, 2)
 			keybind_frame["Size"] = udim2_new(0, x_size, 0, 18)
-			keybind_inside["Size"] = udim2_new(0, x_size - 2, 0, 16)
+			keybind_inside["Size"] = udim2_new(1, -2, 1, -2)
 
 			local shadow_size = floor(x_size / 11)
 			keybind_shadow["Size"] = udim2_new(1, shadow_size - 1, 1, 4)
@@ -1733,7 +1733,7 @@ do
 			local x_size = keybind_text["TextBounds"]["X"] + 26
 
 			keybind_frame["Size"] = UDim2.new(0, x_size, 0, 18)
-			keybind_inside["Size"] = UDim2.new(0, x_size - 2, 0, 16)
+			keybind_inside["Size"] = udim2_new(1, -2, 1, -2)
 
 			local shadow_size = floor(x_size / 11)
 			keybind_shadow["Size"] = udim2_new(1, shadow_size - 1, 1, 4)
@@ -1784,7 +1784,7 @@ do
 		end
 
 		drawings["frame"]["Size"] = udim2_new(0, x_size, 0, 18)
-		drawings["inside"]["Size"] = udim2_new(0, x_size - 2, 0, 16)
+		drawings["inside"]["Size"] = udim2_new(1, -2, 1, -2)
 
 		local shadow_size = floor(x_size / 11)
 		drawings["shadow"]["Size"] = udim2_new(1, shadow_size - 1, 1, 4)
@@ -8931,7 +8931,7 @@ do
 		-- >> ( buttons )
 
 		create_click_connection(frame, settings_image, function()
-			if actives["settings"] == theme_section then
+			if actives["settings"] == settings_section then
 				close_settings(settings_section)
 			else
 				open_settings(settings_section)
