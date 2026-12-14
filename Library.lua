@@ -474,6 +474,15 @@ do
 
 	getgenv()["fake_drawing"] = drawing
 
+	menu["ui_scale"] = type(drawing) == "table" and drawing["scale"] or 1
+	if menu["ui_scale"] ~= 1 then
+		local raw_get_mouse = get_mouse_location
+		local s = menu["ui_scale"]
+		get_mouse_location = function(uis)
+			return raw_get_mouse(uis) / s
+		end
+	end
+
 	-- > ( global menu variables )
 
 	local context_action_service = cloneref(game:GetService("ContextActionService"))
@@ -540,8 +549,12 @@ do
 	local cog_image_data = base64_decode(
 		"iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAMAAAC67D+PAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAGUExURf///wAAAFXC034AAAACdFJOU/8A5bcwSgAAAAlwSFlzAAAQKAAAECgBJz8A6wAAABh0RVh0U29mdHdhcmUAUGFpbnQuTkVUIDUuMS4y+7wDtgAAALZlWElmSUkqAAgAAAAFABoBBQABAAAASgAAABsBBQABAAAAUgAAACgBAwABAAAAAgAAADEBAgAQAAAAWgAAAGmHBAABAAAAagAAAAAAAAB3mgEA6AMAAHeaAQDoAwAAUGFpbnQuTkVUIDUuMS4yAAMAAJAHAAQAAAAwMjMwAaADAAEAAAABAAAABaAEAAEAAACUAAAAAAAAAAIAAQACAAQAAABSOTgAAgAHAAQAAAAwMTAwAAAAAEyPNqYn0aVIAAAALElEQVQYV2NgBAIGCAmioQhIQACQCZaGYBAJoZGYSApgUhATYAiikJGRkREACr4AMZ+SUSoAAAAASUVORK5CYII="
 	)
-	local menu_position =
-		udim2_new(0, camera["ViewportSize"]["X"] / 2 - 575 / 2, 0, camera["ViewportSize"]["Y"] / 2 - 450 * 0.5)
+	local menu_position = udim2_new(
+		0,
+		(camera["ViewportSize"]["X"] / menu["ui_scale"]) / 2 - 575 / 2,
+		0,
+		(camera["ViewportSize"]["Y"] / menu["ui_scale"]) / 2 - 450 * 0.5
+	)
 
 	local half_transparency = { Transparency = 0.5 }
 	local stop_panel_search = nil
@@ -845,6 +858,16 @@ do
 		["Visible"] = true,
 	})
 
+	if type(cursor["object"]) == "table" and rawget(cursor["object"], "__OBJECT") then
+		ui_state["cursor_gui"] = cloneref(create_instance("ScreenGui", {
+			["IgnoreGuiInset"] = true,
+			["DisplayOrder"] = 2147483647,
+			["ResetOnSpawn"] = false,
+			["Parent"] = hui,
+		}))
+		cursor["object"]["__OBJECT"]["Parent"] = ui_state["cursor_gui"]
+	end
+
 	local frame = drawing_proxy["new"]("Image", {
 		["Position"] = menu_position,
 		["Size"] = udim2_new(0, 575, 0, 450),
@@ -1132,7 +1155,7 @@ do
 	-- > ( keybinds list )
 
 	local list_frame = drawing_proxy["new"]("Image", {
-		["Position"] = udim2_new(0, 15, 0, camera["ViewportSize"]["Y"] / 2 - 10),
+		["Position"] = udim2_new(0, 15, 0, (camera["ViewportSize"]["Y"] / menu["ui_scale"]) / 2 - 10),
 		["Size"] = udim2_new(0, 74, 0, 20),
 		["Color"] = menu["colors"]["border"],
 		["Transparency"] = 0,
@@ -1875,7 +1898,7 @@ do
 
 		local position = border["real_position"]
 		local x_position = position["X"] + 30
-		local screen_size = camera["ViewportSize"]
+		local screen_size = camera["ViewportSize"] / menu["ui_scale"]
 		local x_size = screen_size["X"]
 		local y_size = screen_size["Y"]
 
@@ -3387,7 +3410,7 @@ do
 	local open_colorpicker = function(element)
 		local position = element["drawings"]["colorpicker_border"]["real_position"]
 		local x_position = position["X"] + 30
-		local screen_size = camera["ViewportSize"]
+		local screen_size = camera["ViewportSize"] / menu["ui_scale"]
 		local x_size = screen_size["X"]
 		local y_size = screen_size["Y"]
 
@@ -3898,7 +3921,7 @@ do
 		local mouse_position_x = mouse_position["X"]
 		local mouse_position_y = mouse_position["Y"]
 
-		cursor["Position"] = udim2_new(0, mouse_position["X"], 0, mouse_position["Y"])
+		cursor["Position"] = udim2_new(0, mouse_position["X"] * menu["ui_scale"], 0, mouse_position["Y"] * menu["ui_scale"])
 		user_input_service["MouseIconEnabled"] = false
 		user_input_service["MouseBehavior"] = Enum["MouseBehavior"]["Default"]
 
@@ -4228,7 +4251,7 @@ do
 				end
 			end
 		end
-		cursor["Position"] = udim2_new(0, mouse_position["X"], 0, mouse_position["Y"])
+		cursor["Position"] = udim2_new(0, mouse_position["X"] * menu["ui_scale"], 0, mouse_position["Y"] * menu["ui_scale"])
 
 		frame["Visible"] = not a
 		inside["Visible"] = not a
@@ -6369,7 +6392,7 @@ do
 		)
 		tween(drawings["checkmark"], { Transparency = value and 0.5 or 0 }, exponential, out, 0.2)
 
-		flags[self["toggle_flag"]] = value
+		raw_flags[self["toggle_flag"]] = value
 		self["on_toggle_change"]:Fire(value)
 	end
 
@@ -6405,7 +6428,7 @@ do
 			end
 		end
 
-		flags[self["slider_flag"]] = value
+		raw_flags[self["slider_flag"]] = value
 		self["on_slider_change"]:Fire(value)
 	end
 
@@ -6817,7 +6840,7 @@ do
 	do
 		local update_notifications = LPH_NO_VIRTUALIZE(function()
 			local notifications = menu["notifications"]
-			local size = camera["ViewportSize"]["Y"] * 0.88
+			local size = (camera["ViewportSize"]["Y"] / menu["ui_scale"]) * 0.88
 			if #notifications > 6 then
 				notifications[1]:dismiss()
 			end
@@ -6912,7 +6935,7 @@ do
 				end)
 
 				local notifications = menu["notifications"]
-				local viewport_size = camera["ViewportSize"]
+				local viewport_size = camera["ViewportSize"] / menu["ui_scale"]
 
 				inside["Position"] = udim2_new(
 					0,
@@ -9268,6 +9291,9 @@ do
 			if ui_state["blocker_gui"] then
 				ui_state["blocker_gui"]:Destroy()
 			end
+			if ui_state["cursor_gui"] then
+				ui_state["cursor_gui"]:Destroy()
+			end
 			if ui_state["saved_mouse_icon"] ~= nil then
 				user_input_service["MouseIconEnabled"] = ui_state["saved_mouse_icon"]
 				ui_state["saved_mouse_icon"] = nil
@@ -9284,6 +9310,9 @@ do
 			end
 
 			old_drawing["_UNLOAD"]()
+			if type(old_drawing) == "table" and old_drawing["sgui"] then
+				old_drawing["sgui"]:Destroy()
+			end
 		end
 
 		-- >> ( render / tween loop )
