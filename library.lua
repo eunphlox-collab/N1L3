@@ -7264,29 +7264,26 @@ do
 
 		menu.get_config_list = function()
 			local list = {}
-			local folder = file_path .. "/configs/"
-			local prefix_len = #folder
 
-			local files = listfiles(folder)
-			for _, file in ipairs(files) do
-				local ext = file:match("%.([^%.]+)$")
-				if ext and ext:lower() == "cfg" then
-					local name = file:sub(prefix_len + 1, -5)
-					if name ~= "" then
-						list[#list + 1] = name
-					end
+			for _, file in listfiles(file_path .. "/configs/") do
+				local file_name = file:match("([^/\\]+)$")
+				local name, ext = file_name and file_name:match("^(.+)%.([^%.]+)$")
+				if name and ext and ext:lower() == "cfg" then
+					list[#list + 1] = name
 				end
 			end
 
 			return list
 		end
+
 		menu.get_addon_list = function()
 			local list = {}
 
-			local files = listfiles(file_path .. "/addons/")
-			for _, file in files do
-				if string["match"](file, "%.(.*)") == "luau" then
-					list[#list + 1] = string["sub"](file, 20, #file - 5)
+			for _, file in listfiles(file_path .. "/addons/") do
+				local file_name = file:match("([^/\\]+)$")
+				local name, ext = file_name and file_name:match("^(.+)%.([^%.]+)$")
+				if name and ext and ext:lower() == "luau" then
+					list[#list + 1] = name
 				end
 			end
 
@@ -7296,10 +7293,11 @@ do
 		menu.get_skins_list = function()
 			local list = {}
 
-			local files = listfiles(file_path .. "/custom/")
-			for _, file in files do
-				if string["match"](file, "%.(.*)") == "skin" then
-					list[#list + 1] = string["sub"](file, 20, #file - 5)
+			for _, file in listfiles(file_path .. "/custom/") do
+				local file_name = file:match("([^/\\]+)$")
+				local name, ext = file_name and file_name:match("^(.+)%.([^%.]+)$")
+				if name and ext and ext:lower() == "skin" then
+					list[#list + 1] = name
 				end
 			end
 
@@ -7309,10 +7307,11 @@ do
 		menu.get_theme_list = function()
 			local list = {}
 
-			local files = listfiles(file_path .. "/themes/")
-			for _, file in files do
-				if string["match"](file, "%.(.*)") == "th" then
-					list[#list + 1] = string["sub"](file, 20, #file - 3)
+			for _, file in listfiles(file_path .. "/themes/") do
+				local file_name = file:match("([^/\\]+)$")
+				local name, ext = file_name and file_name:match("^(.+)%.([^%.]+)$")
+				if name and ext and ext:lower() == "th" then
+					list[#list + 1] = name
 				end
 			end
 
