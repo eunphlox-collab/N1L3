@@ -936,6 +936,58 @@ do
 		["Visible"] = false,
 		["Parent"] = ui_state["blocker_gui"],
 	}))
+
+	ui_state["create_glow"] = function(target, blur, spread, strength)
+		local parent_obj = type(target["object"]) == "table" and rawget(target["object"], "__OBJECT")
+		if not parent_obj then
+			return nil
+		end
+
+		local s = menu["ui_scale"] or 1
+		local mul = strength or 1.6
+		local shadow = create_instance("UIShadow", {
+			["Color"] = menu["colors"]["accent"],
+			["BlurRadius"] = UDim.new(0, floor((blur or 8) * s + 0.5)),
+			["Spread"] = UDim.new(0, floor((spread or 1) * s + 0.5)),
+			["Offset"] = udim2_new(0, 0, 0, 0),
+			["Transparency"] = 1,
+			["Enabled"] = false,
+			["Parent"] = parent_obj,
+		})
+		pcall(function()
+			shadow["ShowBehindParent"] = false
+		end)
+
+		local state = {
+			["Transparency"] = 0,
+			["Color"] = menu["colors"]["accent"],
+		}
+
+		return setmetatable({}, {
+			__index = function(_, k)
+				if k == "Destroy" then
+					return function()
+						if shadow then
+							shadow:Destroy()
+						end
+					end
+				end
+				return state[k]
+			end,
+			__newindex = function(_, k, v)
+				state[k] = v
+				if k == "Transparency" then
+					local on = v > 0.001
+					shadow["Enabled"] = on
+					if on then
+						shadow["Transparency"] = 1 - clamp(v * mul, 0, 1)
+					end
+				elseif k == "Color" then
+					shadow["Color"] = v
+				end
+			end,
+		})
+	end
 	
 	local cursor = drawing_proxy["new"]("Image", {
 		["Position"] = menu_position,
@@ -5777,17 +5829,7 @@ do
 					["Visible"] = true,
 				})
 
-				local toggle_glow = drawing_proxy["new"]("Image", {
-					["Parent"] = toggle_border,
-					["Position"] = udim2_new(0, -6, 0, -6),
-					["Size"] = udim2_new(1, 12, 1, 12),
-					["Data"] = shadow_image_data,
-					["Rounding"] = 0,
-					["Color"] = menu["colors"]["accent"],
-					["Transparency"] = 0,
-					["ZIndex"] = zindex,
-					["Visible"] = true,
-				})
+				local toggle_glow = ui_state["create_glow"](toggle_border, 8, 1, 1.6)
 
 				new_element["drawings"]["toggle_glow"] = toggle_glow
 				new_element["drawings"]["toggle_border"] = toggle_border
@@ -5885,17 +5927,7 @@ do
 					["Visible"] = true,
 				})
 
-				local slider_glow = drawing_proxy["new"]("Image", {
-					["Parent"] = slider_border,
-					["Position"] = udim2_new(0, -6, 0, -5),
-					["Size"] = udim2_new(0, 12, 1, 10),
-					["Data"] = shadow_image_data,
-					["Rounding"] = 0,
-					["Color"] = menu["colors"]["accent"],
-					["Transparency"] = 0,
-					["ZIndex"] = zindex,
-					["Visible"] = true,
-				})
+				local slider_glow = ui_state["create_glow"](slider_fill, 8, 0, 1.6)
 
 				new_element["drawings"]["slider_glow"] = slider_glow
 				new_element["drawings"]["slider_border"] = slider_border
@@ -6575,7 +6607,7 @@ do
 		if drawings["slider_glow"] then
 			tween(
 				drawings["slider_glow"],
-				{ tween_size = udim2_new(ratio, 12, 1, 10), Transparency = value > min and 0.22 or 0 },
+				{ Transparency = value > min and 0.22 or 0 },
 				exponential,
 				out,
 				0.2
