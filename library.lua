@@ -1004,7 +1004,7 @@ do
 		["Text"] = getgenv().script_name or "juju",
 		["Parent"] = logo,
 		["Position"] = udim2_new(1, 5, 0, 1),
-		["Size"] = 16,
+		["Size"] = 15,
 		["Visible"] = true,
 		["Transparency"] = 1,
 	})
@@ -1015,7 +1015,7 @@ do
 		["Text"] = getgenv().script_version or "live",
 		["Parent"] = logo,
 		["Position"] = udim2_new(1, 5, 0, 18),
-		["Size"] = 16,
+		["Size"] = 15,
 		["Visible"] = true,
 		["Transparency"] = 1,
 	})
