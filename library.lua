@@ -1001,7 +1001,7 @@ do
 		["Color"] = color3_fromrgb(255, 255, 255),
 		["Text"] = getgenv().script_name or "juju",
 		["Parent"] = logo,
-		["Position"] = udim2_new(1, 5, 0, 3),
+		["Position"] = udim2_new(1, 5, 0, 4),
 		["Size"] = 15,
 		["Visible"] = true,
 		["Transparency"] = 1,
