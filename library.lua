@@ -7267,9 +7267,11 @@ do
 
 			for _, file in listfiles(file_path .. "/configs/") do
 				local file_name = file:match("([^/\\]+)$")
-				local name, ext = file_name and file_name:match("^(.+)%.([^%.]+)$")
-				if name and ext and ext:lower() == "cfg" then
-					list[#list + 1] = name
+				if file_name then
+					local name, ext = file_name:match("^(.+)%.([^%.]+)$")
+					if name and ext and ext:lower() == "cfg" then
+						list[#list + 1] = name
+					end
 				end
 			end
 
@@ -7281,9 +7283,11 @@ do
 
 			for _, file in listfiles(file_path .. "/addons/") do
 				local file_name = file:match("([^/\\]+)$")
-				local name, ext = file_name and file_name:match("^(.+)%.([^%.]+)$")
-				if name and ext and ext:lower() == "luau" then
-					list[#list + 1] = name
+				if file_name then
+					local name, ext = file_name:match("^(.+)%.([^%.]+)$")
+					if name and ext and ext:lower() == "luau" then
+						list[#list + 1] = name
+					end
 				end
 			end
 
@@ -7295,9 +7299,11 @@ do
 
 			for _, file in listfiles(file_path .. "/custom/") do
 				local file_name = file:match("([^/\\]+)$")
-				local name, ext = file_name and file_name:match("^(.+)%.([^%.]+)$")
-				if name and ext and ext:lower() == "skin" then
-					list[#list + 1] = name
+				if file_name then
+					local name, ext = file_name:match("^(.+)%.([^%.]+)$")
+					if name and ext and ext:lower() == "skin" then
+						list[#list + 1] = name
+					end
 				end
 			end
 
@@ -7309,9 +7315,11 @@ do
 
 			for _, file in listfiles(file_path .. "/themes/") do
 				local file_name = file:match("([^/\\]+)$")
-				local name, ext = file_name and file_name:match("^(.+)%.([^%.]+)$")
-				if name and ext and ext:lower() == "th" then
-					list[#list + 1] = name
+				if file_name then
+					local name, ext = file_name:match("^(.+)%.([^%.]+)$")
+					if name and ext and ext:lower() == "th" then
+						list[#list + 1] = name
+					end
 				end
 			end
 
