@@ -5840,7 +5840,7 @@ do
 					["Visible"] = true,
 				})
 
-				local toggle_glow = ui_state["create_glow"](toggle_border, 8, 1, 1.6)
+				local toggle_glow = ui_state["create_glow"](toggle_border, 16, 2, 0.9)
 
 				new_element["drawings"]["toggle_glow"] = toggle_glow
 				new_element["drawings"]["toggle_border"] = toggle_border
@@ -5938,7 +5938,7 @@ do
 					["Visible"] = true,
 				})
 
-				local slider_glow = ui_state["create_glow"](slider_fill, 8, 0, 1.6)
+				local slider_glow = ui_state["create_glow"](slider_fill, 16, 1, 0.9)
 
 				new_element["drawings"]["slider_glow"] = slider_glow
 				new_element["drawings"]["slider_border"] = slider_border
