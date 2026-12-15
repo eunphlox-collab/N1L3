@@ -960,16 +960,26 @@ do
 		if ui_state["bg_gradient"] then
 			local top = menu["colors"]["ui_background_top"]
 			local bottom = menu["colors"]["ui_background"]
-			ui_state["bg_gradient"]["Color"] = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, top),
-				ColorSequenceKeypoint.new(0.7, top),
-				ColorSequenceKeypoint.new(1, bottom),
-			})
+			local start_pos = 0.7
+			local steps = 17
+
+			local keypoints = {}
+			if start_pos > 0 then
+				keypoints[1] = ColorSequenceKeypoint.new(0, top)
+			end
+			for i = 0, steps do
+				local t = i / steps
+				local alpha = t * t * (3 - 2 * t)
+				local pos = i == steps and 1 or (start_pos + (1 - start_pos) * t)
+				keypoints[#keypoints + 1] = ColorSequenceKeypoint.new(pos, color3_lerp(top, bottom, alpha))
+			end
+
+			ui_state["bg_gradient"]["Color"] = ColorSequence.new(keypoints)
 		end
 	end
 
 	ui_state["update_bg_color"]()
-
+	
 	ui_state["save_data"] = function()
 		writefile(
 			file_path .. "/data.dat",
