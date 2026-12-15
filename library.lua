@@ -1074,10 +1074,18 @@ do
 			local spread_px = floor(14 * s + 0.5)
 			local mul = 0.9
 
-			corner_clip_obj["ClipsDescendants"] = true
+			local corner_canvas = create_instance("CanvasGroup", {
+				["Position"] = udim2_new(0, 0, 0, 0),
+				["Size"] = udim2_new(1, 0, 1, 0),
+				["BackgroundTransparency"] = 1,
+				["BorderSizePixel"] = 0,
+				["GroupTransparency"] = 0,
+				["ZIndex"] = corner_clip_obj["ZIndex"],
+				["Parent"] = corner_clip_obj,
+			})
 			create_instance("UICorner", {
 				["CornerRadius"] = UDim.new(0, floor(4 * s + 0.5)),
-				["Parent"] = corner_clip_obj,
+				["Parent"] = corner_canvas,
 			})
 
 			local corner_dot = create_instance("Frame", {
@@ -1086,8 +1094,8 @@ do
 				["BackgroundColor3"] = menu["colors"]["accent"],
 				["BackgroundTransparency"] = 0,
 				["BorderSizePixel"] = 0,
-				["ZIndex"] = corner_clip_obj["ZIndex"],
-				["Parent"] = corner_clip_obj,
+				["ZIndex"] = 1,
+				["Parent"] = corner_canvas,
 			})
 			create_instance("UICorner", {
 				["CornerRadius"] = UDim.new(1, 0),
@@ -1999,6 +2007,15 @@ do
 	})
 
 	local type_function = LPH_NO_VIRTUALIZE(function()
+		local cp = rawget(active_typing, "clip_parent")
+		if cp and cp == rawget(active_typing, "parent") then
+			local max_w = cp["real_size"]["X"] - 4
+			local text_w = active_typing["TextBounds"]["X"]
+			local target_x = text_w > max_w and -(text_w - max_w) or 0
+			if active_typing["position"]["X"]["Offset"] ~= target_x then
+				active_typing["Position"] = udim2_new(0, target_x, 0, active_typing["position"]["Y"]["Offset"])
+			end
+		end
 		local position = active_typing["real_position"]
 		type_line["Transparency"] = 0.5 + 0.5 * math["sin"](clock() * math["pi"] * 2.5)
 		type_line["Position"] = udim2_new(0, position["X"] + active_typing["TextBounds"]["X"] + 3, 0, position["Y"] + 1)
@@ -2182,6 +2199,10 @@ do
 		end
 
 		if active_typing then
+			local cp = rawget(active_typing, "clip_parent")
+			if cp and cp == rawget(active_typing, "parent") then
+				active_typing["Position"] = udim2_new(0, 0, 0, active_typing["position"]["Y"]["Offset"])
+			end
 			active_typing["Text"] = old_text
 			active_typing = false
 			type_line["Visible"] = false
@@ -2295,7 +2316,7 @@ do
 						textbox["Parent"] = nil
 						textbox:Destroy()
 					elseif keycode then
-						if label["TextBounds"]["X"] > limit then
+						if limit and label["TextBounds"]["X"] > limit then
 							return
 						end
 
@@ -6106,18 +6127,32 @@ do
 					["ZIndex"] = zindex + 2,
 					["Visible"] = true,
 				})
+				local textbox_clip = drawing_proxy["new"]("Square", {
+					["Parent"] = textbox_inside,
+					["Position"] = udim2_new(0, 2, 0, -2),
+					["Size"] = udim2_new(1, -4, 1, 4),
+					["Filled"] = true,
+					["Transparency"] = 0,
+					["ZIndex"] = zindex + 3,
+					["Visible"] = true,
+				})
+				if type(textbox_clip["object"]) == "table" and rawget(textbox_clip["object"], "__OBJECT") then
+					textbox_clip["object"]["ClipsDescendants"] = true
+				end
+				textbox_clip["clip_container"] = textbox_clip
 				local textbox_text = drawing_proxy["new"]("Text", {
-					["Color"] = menu["colors"]["dark_text"],
+					["Color"] = menu["colors"]["active_text"],
 					["Text"] = "...",
 					["Size"] = 12,
 					["Font"] = 1,
 					["Transparency"] = 1,
 					["Visible"] = true,
-					["Parent"] = textbox_inside,
+					["Parent"] = textbox_clip,
 					["Center"] = false,
 					["ZIndex"] = zindex + 3,
-					["Position"] = udim2_new(0, 2, 0, 0),
+					["Position"] = udim2_new(0, 0, 0, 2),
 				})
+				new_element["textbox_clip"] = textbox_clip
 				new_element["drawings"]["textbox_border"] = textbox_border
 				new_element["drawings"]["textbox_inside"] = textbox_inside
 				new_element["drawings"]["textbox_text"] = textbox_text
@@ -6132,7 +6167,7 @@ do
 				end)
 
 				create_click_connection(parent, textbox_border, function()
-					start_typing(textbox_text, textbox_border["real_size"]["X"] - 15, function(value)
+					start_typing(textbox_text, nil, function(value)
 						new_element:set_textbox(tostring(value))
 					end, false, true, true, true)
 				end)
@@ -6164,7 +6199,7 @@ do
 					["Visible"] = true,
 				})
 				local dropdown_text = drawing_proxy["new"]("Text", {
-					["Color"] = menu["colors"]["dark_text"],
+					["Color"] = menu["colors"]["active_text"],
 					["Text"] = "none",
 					["Size"] = 12,
 					["Font"] = 1,
@@ -7013,6 +7048,11 @@ do
 		for _, drawing in drawings do
 			drawing:Destroy()
 			drawings[_] = nil
+		end
+
+		if self["textbox_clip"] then
+			self["textbox_clip"]:Destroy()
+			self["textbox_clip"] = nil
 		end
 
 		local section = self["section"]
@@ -8662,19 +8702,12 @@ do
 							for _, section in tab["sections"] do
 								for _, element in section["elements"] do
 									local drawings = element["drawings"]
-									local text = drawings["dropdown_text"]
 									local dropdown_arrow = drawings["dropdown_arrow"]
 									local button_text = drawings["button_text"]
 									local button_icon = drawings["button_icon"]
-									local textbox_text = drawings["textbox_text"]
 									local keybind_text = drawings["keybind_text"]
 									local slider_text = drawings["slider_text"]
-
 									local text2 = drawings["text2"]
-
-									if text then
-										text["Color"] = color
-									end
 
 									if text2 then
 										text2["Color"] = color
@@ -8682,10 +8715,6 @@ do
 
 									if button_text then
 										button_text["Color"] = color
-									end
-
-									if textbox_text then
-										textbox_text["Color"] = color
 									end
 
 									if button_icon then
@@ -8711,22 +8740,12 @@ do
 					for _, settings in menu["settings"] do
 						for _, element in settings["elements"] do
 							local drawings = element["drawings"]
-							local text = drawings["dropdown_text"]
 							local dropdown_arrow = drawings["dropdown_arrow"]
 							local slider_text = drawings["slider_text"]
 							local text2 = drawings["text2"]
 							local button_text = drawings["button_text"]
 							local button_icon = drawings["button_icon"]
-							local textbox_text = drawings["textbox_text"]
 							local keybind_text = drawings["keybind_text"]
-
-							if text then
-								text["Color"] = color
-							end
-
-							if textbox_text then
-								textbox_text["Color"] = color
-							end
 
 							if dropdown_arrow then
 								dropdown_arrow["Color"] = color
