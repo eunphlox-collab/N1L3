@@ -3841,7 +3841,7 @@ do
 			local text = drawings["text"]
 			local text2 = element["text2"]
 			if
-				search_index < 13
+				search_index < 11
 				and (text["Text"]:lower():find(search_text) or text2 and text2:lower():find(search_text))
 			then
 				search_index += 1
@@ -4621,6 +4621,15 @@ do
 				tween(tab["text"], transparency, exponential, out, 0.18)
 
 				if actives["tab"] == tab then
+					if tab["header_title"] then
+						tween(tab["header_title"], transparency, exponential, out, 0.18)
+					end
+					if tab["header_desc"] then
+						tween(tab["header_desc"], transparency, exponential, out, 0.18)
+					end
+					if tab["header_line"] then
+						tween(tab["header_line"], transparency, exponential, out, 0.18)
+					end
 					for _, section in tab["sections"] do
 						tween(section["border"], transparency, exponential, out, 0.18)
 						tween(section["line_two"], half_transparency, exponential, out, 0.18)
@@ -4837,7 +4846,7 @@ do
 		tween(right_side_cover, show_transparency, circular, out, 0.15)
 
 		if actives["old_tab"] then
-			tween(actives["old_tab"]["frame"], { ["tween_position"] = udim2_new(0, 10, 0, 20) }, circular, out, 0.15)
+			tween(actives["old_tab"]["frame"], { ["tween_position"] = udim2_new(0, 10, 0, 66) }, circular, out, 0.15)
 			tween(
 				actives["old_tab"]["text"],
 				{ ["Color"] = menu["colors"]["inactive_text"], ["tween_position"] = actives["old_tab"]["position"] },
@@ -4888,8 +4897,8 @@ do
 
 				local new_frame = tab["frame"]
 				new_frame["Visible"] = true
-				new_frame["Position"] = udim2_new(0, 10, 0, 20)
-				tween(new_frame, { ["tween_position"] = udim2_new(0, 10, 0, 10) }, circular, out, 0.15)
+				new_frame["Position"] = udim2_new(0, 10, 0, 66)
+				tween(new_frame, { ["tween_position"] = udim2_new(0, 10, 0, 56) }, circular, out, 0.15)
 			elseif actives["old_tab"] and actives["tab"] ~= actives["old_tab"] then
 				actives["old_tab"]["frame"]["Visible"] = false
 			end
@@ -5035,7 +5044,7 @@ do
 		return new_group
 	end
 
-	function group:create_tab(name)
+	function group:create_tab(name, description)
 		local group_initial_offset = self["initial_offset"]
 		local ordered_tabs = self["ordered_tabs"]
 		local index = #ordered_tabs + 1
@@ -5054,8 +5063,8 @@ do
 			}),
 			["frame"] = drawing_proxy["new"]("Square", {
 				["Parent"] = right_side,
-				["Position"] = udim2_new(0, 10, 0, 10),
-				["Size"] = udim2_new(1, -20, 1, -20),
+				["Position"] = udim2_new(0, 10, 0, 56),
+				["Size"] = udim2_new(1, -20, 1, -66),
 				["Filled"] = true,
 				["Transparency"] = 0,
 				["Visible"] = false,
@@ -5087,12 +5096,52 @@ do
 		new_tab["frame"]["clip_container"] = clip_frame
 		new_tab["clip_frame"] = clip_frame
 
+		local has_desc = type(description) == "string" and description ~= ""
+		new_tab["header_title"] = drawing_proxy["new"]("Text", {
+			["Color"] = menu["colors"]["active_text"],
+			["Text"] = name,
+			["Size"] = 15,
+			["Font"] = 1,
+			["Transparency"] = 1,
+			["Visible"] = true,
+			["Parent"] = new_tab["frame"],
+			["Position"] = has_desc and udim2_new(0, 0, 0, -45) or udim2_new(0, 0, 0, -37),
+			["ZIndex"] = 2,
+			["no_clip"] = true,
+		})
+		new_tab["header_desc"] = drawing_proxy["new"]("Text", {
+			["Color"] = menu["colors"]["inactive_text"],
+			["Text"] = has_desc and description or "",
+			["Size"] = 12,
+			["Font"] = 1,
+			["Transparency"] = 1,
+			["Visible"] = true,
+			["Parent"] = new_tab["frame"],
+			["Position"] = udim2_new(0, 0, 0, -28),
+			["ZIndex"] = 2,
+			["no_clip"] = true,
+		})
+		new_tab["header_line"] = drawing_proxy["new"]("Square", {
+			["Parent"] = new_tab["frame"],
+			["Position"] = udim2_new(0, 0, 0, -13),
+			["Size"] = udim2_new(1, 0, 0, 1),
+			["Color"] = menu["colors"]["border"],
+			["Filled"] = true,
+			["Transparency"] = 1,
+			["ZIndex"] = 2,
+			["Visible"] = true,
+			["no_clip"] = true,
+		})
+
 		new_tab["destroy"] = function(self)
 			if not self or not self["text"] then
 				error("attempt to destroy nil tab")
 				return
 			end
 			self["text"]:Destroy()
+			self["header_title"]:Destroy()
+			self["header_desc"]:Destroy()
+			self["header_line"]:Destroy()
 			self["clip_frame"]:Destroy()
 			self["frame"]:Destroy()
 			for _, section in self["sections"] do
@@ -5577,7 +5626,7 @@ do
 		create_scroll_connection(section_border, section_border, function(is_up)
 			local old_scroll_index = new_section["scroll_index"]
 			new_section["scroll_index"] =
-				clamp(old_scroll_index + (is_up and -1 or 1), 1, 1 + clamp(#new_section["elements"] - 13, 0, 1000))
+				clamp(old_scroll_index + (is_up and -1 or 1), 1, 1 + clamp(#new_section["elements"] - 11, 0, 1000))
 			new_section:update_position()
 		end)
 
@@ -5654,7 +5703,7 @@ do
 			new_item["icons"][i] = { icon, name }
 		end
 
-		self["scroll_index"] = clamp(self["scroll_index"], 1, 1 + clamp(#self["elements"] - 13, 0, 1000))
+		self["scroll_index"] = clamp(self["scroll_index"], 1, 1 + clamp(#self["elements"] - 11, 0, 1000))
 
 		local x = 4 + #icons * 15
 		text["Position"] = udim2_new(0, x, 0, 3)
@@ -5798,7 +5847,7 @@ do
 			drawings[_] = nil
 		end
 
-		self["scroll_index"] = clamp(self["scroll_index"], 1, 1 + clamp(#self["elements"] - 13, 0, 1000))
+		self["scroll_index"] = clamp(self["scroll_index"], 1, 1 + clamp(#self["elements"] - 11, 0, 1000))
 
 		if not delay then
 			self:update_position()
@@ -5958,7 +6007,7 @@ do
 
 		for i = 1, #fake_elements do
 			local frame = fake_elements[i]["drawings"]["border"]
-			if i >= scroll_index and i < scroll_index + 13 then
+			if i >= scroll_index and i < scroll_index + 11 then
 				frame["Visible"] = true
 				frame["Position"] = udim2_new(0, 0, 0, 30 + (i - scroll_index) * 30)
 			else
@@ -8444,12 +8493,12 @@ do
 			local theme_tab, theme_list, theme_editor = nil, nil, nil
 			if type(section_name) == "string" then
 				local group_obj = menu["groups"][section_name] or menu.create_group(section_name)
-				theme_tab = group_obj:create_tab("theme")
+				theme_tab = group_obj:create_tab("theme", "customize menu colors and visuals")
 				theme_list = group_obj:create_panel_section("theme", "theme list", 1, false, false)
 				theme_section = group_obj:create_section("theme", "theme colors", 2)
 				theme_editor = group_obj:create_section("theme", "theme editor", 2)
 			else
-				theme_tab = section_name:create_tab("theme")
+				theme_tab = section_name:create_tab("theme", "customize menu colors and visuals")
 				theme_list = section_name:create_panel_section("theme", "theme list", 1, false, false)
 				theme_section = section_name:create_section("theme", "theme colors", 2)
 				theme_editor = section_name:create_section("theme", "theme editor", 2)
@@ -8577,6 +8626,9 @@ do
 
 					for name, group in menu["groups"] do
 						for name, tab in group["tabs"] do
+							if tab["header_line"] then
+								tab["header_line"]["Color"] = color
+							end
 							for _, section in tab["sections"] do
 								local search_border = section["search_border"]
 								if search_border then
@@ -8929,6 +8981,9 @@ do
 							if actives["tab"] == tab then
 								tab["text"]["Color"] = color
 							end
+							if tab["header_title"] then
+								tab["header_title"]["Color"] = color
+							end
 							for _, section in tab["sections"] do
 								for _, element in section["elements"] do
 									local toggle_flag = element["toggle_flag"]
@@ -8976,6 +9031,9 @@ do
 						for name, tab in group["tabs"] do
 							if actives["tab"] ~= tab then
 								tab["text"]["Color"] = color
+							end
+							if tab["header_desc"] then
+								tab["header_desc"]["Color"] = color
 							end
 							for _, section in tab["sections"] do
 								local search_image = section["search_image"]
@@ -9525,13 +9583,13 @@ do
 			local config_list, config_info, config_editor = nil, nil, nil
 			if type(section_name) == "string" then
 				local config_tab = menu.create_group(section_name)
-				config_tab:create_tab("configs")
+				config_tab:create_tab("configs", "create, load and manage your configs")
 				config_list =
 					menu["groups"][section_name]:create_panel_section("configs", "config list", 1, false, true)
 				config_info = menu["groups"][section_name]:create_section("configs", "config info", 2, 0.3, 0)
 				config_editor = menu["groups"][section_name]:create_section("configs", "config editor", 2, 0.7, 0.3)
 			else
-				section_name:create_tab("configs")
+				section_name:create_tab("configs", "create, load and manage your configs")
 				config_list = section_name:create_panel_section("configs", "config list", 1, false, true)
 				config_info = section_name:create_section("configs", "config info", 2, 0.3, 0)
 				config_editor = section_name:create_section("configs", "config editor", 2, 0.7, 0.3)
