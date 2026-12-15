@@ -943,7 +943,7 @@ do
 	ui_state["bg_frame"] = cloneref(create_instance("Frame", {
 		["Size"] = udim2_new(1, 0, 1, 0),
 		["Position"] = udim2_new(0, 0, 0, 0),
-		["BackgroundColor3"] = color3_fromrgb(255, 255, 255),
+		["BackgroundColor3"] = menu["colors"]["ui_background_top"],
 		["BackgroundTransparency"] = 1,
 		["BorderSizePixel"] = 0,
 		["ZIndex"] = 0,
@@ -951,20 +951,33 @@ do
 		["Parent"] = ui_state["blocker_gui"],
 	}))
 
-	ui_state["bg_gradient"] = cloneref(create_instance("UIGradient", {
-		["Rotation"] = 90,
+	ui_state["bg_bottom"] = cloneref(create_instance("Frame", {
+		["Size"] = udim2_new(1, 0, 0.3, 0),
+		["Position"] = udim2_new(0, 0, 0.7, 0),
+		["BackgroundColor3"] = menu["colors"]["ui_background"],
+		["BackgroundTransparency"] = 1,
+		["BorderSizePixel"] = 0,
+		["ZIndex"] = 0,
 		["Parent"] = ui_state["bg_frame"],
 	}))
 
+	ui_state["bg_gradient"] = cloneref(create_instance("UIGradient", {
+		["Rotation"] = 90,
+		["Transparency"] = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.3, 0.88),
+			NumberSequenceKeypoint.new(0.65, 0.5),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
+		["Parent"] = ui_state["bg_bottom"],
+	}))
+
 	ui_state["update_bg_color"] = function()
-		if ui_state["bg_gradient"] then
-			local top = menu["colors"]["ui_background_top"]
-			local bottom = menu["colors"]["ui_background"]
-			ui_state["bg_gradient"]["Color"] = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, top),
-				ColorSequenceKeypoint.new(0.7, top),
-				ColorSequenceKeypoint.new(1, bottom),
-			})
+		if ui_state["bg_frame"] then
+			ui_state["bg_frame"]["BackgroundColor3"] = menu["colors"]["ui_background_top"]
+		end
+		if ui_state["bg_bottom"] then
+			ui_state["bg_bottom"]["BackgroundColor3"] = menu["colors"]["ui_background"]
 		end
 	end
 
@@ -4665,9 +4678,11 @@ do
 
 			if a or not menu["ui_background"] then
 				ui_state["bg_frame"]["BackgroundTransparency"] = 1
+				ui_state["bg_bottom"]["BackgroundTransparency"] = 1
 				ui_state["bg_frame"]["Visible"] = false
 			else
 				tween(ui_state["bg_frame"], { BackgroundTransparency = 1 }, exponential, out, 0.18)
+				tween(ui_state["bg_bottom"], { BackgroundTransparency = 1 }, exponential, out, 0.18)
 			end
 
 			delay(0.18, function()
@@ -4691,8 +4706,10 @@ do
 			if menu["ui_background"] then
 				ui_state["bg_frame"]["Visible"] = true
 				tween(ui_state["bg_frame"], { BackgroundTransparency = 0.25 }, exponential, out, 0.18)
+				tween(ui_state["bg_bottom"], { BackgroundTransparency = 0.25 }, exponential, out, 0.18)
 			else
 				ui_state["bg_frame"]["BackgroundTransparency"] = 1
+				ui_state["bg_bottom"]["BackgroundTransparency"] = 1
 				ui_state["bg_frame"]["Visible"] = false
 			end
 
@@ -9214,6 +9231,31 @@ do
 				else
 					ui_state["blur"]["Size"] = 0
 					ui_state["blur"]["Enabled"] = false
+				end
+			end)
+
+			create_connection(menu_references["ui_background"]["on_toggle_change"], function(bool)
+				menu["ui_background"] = bool
+				ui_state["save_data"]()
+
+				if menu_open then
+					if bool then
+						ui_state["bg_frame"]["Visible"] = true
+						tween(ui_state["bg_frame"], { BackgroundTransparency = 0.25 }, exponential, out, 0.18)
+						tween(ui_state["bg_bottom"], { BackgroundTransparency = 0.25 }, exponential, out, 0.18)
+					else
+						tween(ui_state["bg_frame"], { BackgroundTransparency = 1 }, exponential, out, 0.18)
+						tween(ui_state["bg_bottom"], { BackgroundTransparency = 1 }, exponential, out, 0.18)
+						delay(0.18, function()
+							if not menu["ui_background"] or not menu_open then
+								ui_state["bg_frame"]["Visible"] = false
+							end
+						end)
+					end
+				else
+					ui_state["bg_frame"]["BackgroundTransparency"] = 1
+					ui_state["bg_bottom"]["BackgroundTransparency"] = 1
+					ui_state["bg_frame"]["Visible"] = false
 				end
 			end)
 
