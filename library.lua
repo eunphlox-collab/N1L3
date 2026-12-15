@@ -4898,7 +4898,7 @@ do
 				local new_frame = tab["frame"]
 				new_frame["Visible"] = true
 				new_frame["Position"] = udim2_new(0, 10, 0, 55)
-				tween(new_frame, { ["tween_position"] = udim2_new(0, 10, 0, 56) }, circular, out, 0.15)
+				tween(new_frame, { ["tween_position"] = udim2_new(0, 10, 0, 45) }, circular, out, 0.15)
 			elseif actives["old_tab"] and actives["tab"] ~= actives["old_tab"] then
 				actives["old_tab"]["frame"]["Visible"] = false
 			end
@@ -5064,7 +5064,7 @@ do
 			["frame"] = drawing_proxy["new"]("Square", {
 				["Parent"] = right_side,
 				["Position"] = udim2_new(0, 10, 0, 45),
-				["Size"] = udim2_new(1, -20, 1, -66),
+				["Size"] = udim2_new(1, -20, 1, -55),
 				["Filled"] = true,
 				["Transparency"] = 0,
 				["Visible"] = false,
