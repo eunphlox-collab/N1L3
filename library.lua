@@ -954,7 +954,7 @@ do
 		["Color"] = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, color3_fromrgb(0, 0, 0)),
 			ColorSequenceKeypoint.new(0.7, color3_fromrgb(0, 0, 0)),
-			ColorSequenceKeypoint.new(1, color3_lerp(color3_fromrgb(0, 0, 0), menu["colors"]["ui_background"], 0.45)),
+			ColorSequenceKeypoint.new(1, menu["colors"]["ui_background"]),
 		}),
 		["Parent"] = ui_state["bg_frame"],
 	}))
@@ -964,7 +964,7 @@ do
 			ui_state["bg_gradient"]["Color"] = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, color3_fromrgb(0, 0, 0)),
 				ColorSequenceKeypoint.new(0.7, color3_fromrgb(0, 0, 0)),
-				ColorSequenceKeypoint.new(1, color3_lerp(color3_fromrgb(0, 0, 0), color, 0.45)),
+				ColorSequenceKeypoint.new(1, color),
 			})
 		end
 	end
