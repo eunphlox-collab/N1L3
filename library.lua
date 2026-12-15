@@ -1168,7 +1168,7 @@ do
 		["Visible"] = true,
 	})
 
-	ui_state["tab_line_glow"] = ui_state["create_glow"](tab_line, 12, 1, 1.2)
+	ui_state["tab_line_glow"] = ui_state["create_glow"](tab_line, 14, 2, 3.5)
 
 	local search_border = drawing_proxy["new"]("Image", {
 		["Parent"] = frame,
