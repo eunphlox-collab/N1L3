@@ -340,7 +340,7 @@ local menu = {
 		["logo"] = color3_fromrgb(154, 213, 222),
 		["juju"] = color3_fromrgb(154, 213, 222),
 		["build"] = color3_fromrgb(154, 213, 222),
-		["cursor"] = color3_fromrgb(154, 213, 222),
+		["ui_background"] = color3_fromrgb(154, 213, 222),
 	},
 	settings = {},
 	notifications = {},
@@ -348,6 +348,7 @@ local menu = {
 	favorites = {},
 	autoload = nil,
 	ui_blur = true,
+	ui_background = true,
 	initial_base_offset = 75,
 	ordered_groups = {},
 	theme = "",
@@ -936,6 +937,52 @@ do
 		["Visible"] = false,
 		["Parent"] = ui_state["blocker_gui"],
 	}))
+
+	ui_state["bg_frame"] = cloneref(create_instance("Frame", {
+		["Size"] = udim2_new(1, 0, 1, 0),
+		["Position"] = udim2_new(0, 0, 0, 0),
+		["BackgroundColor3"] = color3_fromrgb(255, 255, 255),
+		["BackgroundTransparency"] = 1,
+		["BorderSizePixel"] = 0,
+		["ZIndex"] = 0,
+		["Visible"] = false,
+		["Parent"] = ui_state["blocker_gui"],
+	}))
+
+	ui_state["bg_gradient"] = cloneref(create_instance("UIGradient", {
+		["Rotation"] = 90,
+		["Color"] = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, color3_fromrgb(0, 0, 0)),
+			ColorSequenceKeypoint.new(0.7, color3_fromrgb(0, 0, 0)),
+			ColorSequenceKeypoint.new(1, color3_lerp(color3_fromrgb(0, 0, 0), menu["colors"]["ui_background"], 0.45)),
+		}),
+		["Parent"] = ui_state["bg_frame"],
+	}))
+
+	ui_state["update_bg_color"] = function(color)
+		if ui_state["bg_gradient"] then
+			ui_state["bg_gradient"]["Color"] = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, color3_fromrgb(0, 0, 0)),
+				ColorSequenceKeypoint.new(0.7, color3_fromrgb(0, 0, 0)),
+				ColorSequenceKeypoint.new(1, color3_lerp(color3_fromrgb(0, 0, 0), color, 0.45)),
+			})
+		end
+	end
+
+	ui_state["save_data"] = function()
+		writefile(
+			file_path .. "/data.dat",
+			http_service:JSONEncode({
+				["notifications"] = do_notifications,
+				["favorites"] = menu["favorites"],
+				["theme"] = menu["theme"],
+				["hide_on_load"] = menu["hide_on_load"],
+				["ui_blur"] = menu["ui_blur"],
+				["ui_background"] = menu["ui_background"],
+				["autoload"] = menu["autoload"],
+			})
+		)
+	end
 
 	ui_state["create_glow"] = function(target, blur, spread, strength)
 		local parent_obj = type(target["object"]) == "table" and rawget(target["object"], "__OBJECT")
@@ -1667,6 +1714,7 @@ do
 								["theme"] = menu["theme"],
 								["hide_on_load"] = menu["hide_on_load"],
 								["ui_blur"] = menu["ui_blur"],
+								["ui_background"] = menu["ui_background"],
 								["autoload"] = menu["autoload"],
 							})
 						)
@@ -1684,6 +1732,7 @@ do
 						["theme"] = menu["theme"],
 						["hide_on_load"] = menu["hide_on_load"],
 						["ui_blur"] = menu["ui_blur"],
+						["ui_background"] = menu["ui_background"],
 						["autoload"] = menu["autoload"],
 					})
 				)
@@ -1691,7 +1740,7 @@ do
 		end
 	end
 
-	local offset = 1
+	local offset = 0
 
 	ui_state["format_bind_name"] = function(kb, el)
 		local k = kb["key"]
@@ -2211,6 +2260,7 @@ do
 					["theme"] = menu["theme"],
 					["hide_on_load"] = menu["hide_on_load"],
 					["ui_blur"] = menu["ui_blur"],
+					["ui_background"] = menu["ui_background"],
 					["autoload"] = menu["autoload"],
 				})
 			)
@@ -3249,6 +3299,7 @@ do
 							["theme"] = menu["theme"],
 							["hide_on_load"] = menu["hide_on_load"],
 							["ui_blur"] = menu["ui_blur"],
+							["ui_background"] = menu["ui_background"],
 							["autoload"] = menu["autoload"],
 						})
 					)
@@ -3283,6 +3334,7 @@ do
 							["theme"] = menu["theme"],
 							["hide_on_load"] = menu["hide_on_load"],
 							["ui_blur"] = menu["ui_blur"],
+							["ui_background"] = menu["ui_background"],
 							["autoload"] = menu["autoload"],
 						})
 					)
@@ -4610,11 +4662,19 @@ do
 				tween(ui_state["blur"], { Size = 0 }, exponential, out, 0.18)
 			end
 
+			if a or not menu["ui_background"] then
+				ui_state["bg_frame"]["BackgroundTransparency"] = 1
+				ui_state["bg_frame"]["Visible"] = false
+			else
+				tween(ui_state["bg_frame"], { BackgroundTransparency = 1 }, exponential, out, 0.18)
+			end
+
 			delay(0.18, function()
 				if old_tick == menu_tick then
 					frame["Visible"] = false
 					inside["Visible"] = false
 					ui_state["blur"]["Enabled"] = false
+					ui_state["bg_frame"]["Visible"] = false
 				end
 			end)
 		else
@@ -4625,6 +4685,14 @@ do
 			else
 				ui_state["blur"]["Size"] = 0
 				ui_state["blur"]["Enabled"] = false
+			end
+
+			if menu["ui_background"] then
+				ui_state["bg_frame"]["Visible"] = true
+				tween(ui_state["bg_frame"], { BackgroundTransparency = 0.45 }, exponential, out, 0.18)
+			else
+				ui_state["bg_frame"]["BackgroundTransparency"] = 1
+				ui_state["bg_frame"]["Visible"] = false
 			end
 
 			context_action_service:BindAction(
@@ -5237,7 +5305,7 @@ do
 			["auto_size"] = auto_size,
 			["auto_h"] = auto_size and 24 or nil,
 			["auto_y"] = 0,
-			["total_y_size"] = 7,
+			["total_y_size"] = 9,
 			["elements"] = {},
 		}, section)
 
@@ -7139,7 +7207,7 @@ do
 
 	function section:recalculate_size()
 		local elements = self["elements"]
-		local total_size = self["side"] and 7 or 10
+		local total_size = self["side"] and 8 or 10
 
 		for i = 1, #elements do
 			local element = elements[i]
@@ -8292,15 +8360,6 @@ do
 				},
 			})
 
-			menu_references["ui_blur"] = settings_section:create_element({
-				["name"] = "ui blur",
-			}, {
-				["toggle"] = {
-					["default"] = true,
-					["flag"] = "!ui_blur",
-				},
-			})
-
 			create_connection(menu_references["notifications"]["on_toggle_change"], function(bool)
 				do_notifications = bool
 				menu["saved"] = true
@@ -8309,28 +8368,6 @@ do
 			create_connection(menu_references["hide_on_load"]["on_toggle_change"], function(bool)
 				menu["hide_on_load"] = bool
 				menu["saved"] = true
-			end)
-
-			create_connection(menu_references["ui_blur"]["on_toggle_change"], function(bool)
-				menu["ui_blur"] = bool
-				menu["saved"] = true
-
-				if menu_open then
-					if bool then
-						ui_state["blur"]["Enabled"] = true
-						tween(ui_state["blur"], { Size = 15 }, exponential, out, 0.18)
-					else
-						tween(ui_state["blur"], { Size = 0 }, exponential, out, 0.18)
-						delay(0.18, function()
-							if not menu["ui_blur"] or not menu_open then
-								ui_state["blur"]["Enabled"] = false
-							end
-						end)
-					end
-				else
-					ui_state["blur"]["Size"] = 0
-					ui_state["blur"]["Enabled"] = false
-				end
 			end)
 			
 			settings_section:create_element({
@@ -9139,6 +9176,85 @@ do
 				end
 			)
 
+			menu_references["ui_blur"] = theme_section:create_element({
+				["name"] = "ui blur",
+			}, {
+				["toggle"] = {
+					["default"] = menu["ui_blur"],
+					["flag"] = "!ui_blur",
+				},
+			})
+
+			menu_references["ui_background"] = theme_section:create_element({
+				["name"] = "ui background",
+			}, {
+				["toggle"] = {
+					["default"] = menu["ui_background"],
+					["flag"] = "!ui_background",
+				},
+			})
+
+			create_connection(menu_references["ui_blur"]["on_toggle_change"], function(bool)
+				menu["ui_blur"] = bool
+				ui_state["save_data"]()
+
+				if menu_open then
+					if bool then
+						ui_state["blur"]["Enabled"] = true
+						tween(ui_state["blur"], { Size = 15 }, exponential, out, 0.18)
+					else
+						tween(ui_state["blur"], { Size = 0 }, exponential, out, 0.18)
+						delay(0.18, function()
+							if not menu["ui_blur"] or not menu_open then
+								ui_state["blur"]["Enabled"] = false
+							end
+						end)
+					end
+				else
+					ui_state["blur"]["Size"] = 0
+					ui_state["blur"]["Enabled"] = false
+				end
+			end)
+
+			create_connection(menu_references["ui_background"]["on_toggle_change"], function(bool)
+				menu["ui_background"] = bool
+				ui_state["save_data"]()
+
+				if menu_open then
+					if bool then
+						ui_state["bg_frame"]["Visible"] = true
+						tween(ui_state["bg_frame"], { BackgroundTransparency = 0.45 }, exponential, out, 0.18)
+					else
+						tween(ui_state["bg_frame"], { BackgroundTransparency = 1 }, exponential, out, 0.18)
+						delay(0.18, function()
+							if not menu["ui_background"] or not menu_open then
+								ui_state["bg_frame"]["Visible"] = false
+							end
+						end)
+					end
+				else
+					ui_state["bg_frame"]["BackgroundTransparency"] = 1
+					ui_state["bg_frame"]["Visible"] = false
+				end
+			end)
+
+			create_connection(
+				theme_section:create_element({
+					["name"] = "ui background color",
+				}, {
+					["colorpicker"] = {
+						["default_color"] = menu["colors"]["ui_background"],
+						["default_transparency"] = 0,
+						["transparency_flag"] = "!ui_background_transparency",
+						["color_flag"] = "!ui_background_color",
+					},
+				})["on_color_change"],
+				function(color)
+					menu["colors"]["ui_background"] = color
+					ui_state["update_bg_color"](color)
+				end
+			)
+
 			-- >>> ( theme editor )
 
 			local theme_name = theme_editor:create_element({
@@ -9293,6 +9409,7 @@ do
 								["theme"] = menu["theme"],
 								["hide_on_load"] = menu["hide_on_load"],
 								["ui_blur"] = menu["ui_blur"],
+				                ["ui_background"] = menu["ui_background"],
 								["autoload"] = menu["autoload"],
 							})
 						)
@@ -9652,6 +9769,7 @@ do
 							["theme"] = menu["theme"],
 							["hide_on_load"] = menu["hide_on_load"],
 							["ui_blur"] = menu["ui_blur"],
+			                ["ui_background"] = menu["ui_background"],
 							["autoload"] = menu["autoload"],
 						})
 					)
@@ -9678,6 +9796,7 @@ do
 						["theme"] = menu["theme"],
 						["hide_on_load"] = menu["hide_on_load"],
 						["ui_blur"] = menu["ui_blur"],
+		                ["ui_background"] = menu["ui_background"],
 					})
 				)
 
@@ -9862,6 +9981,7 @@ do
 		if s and data then
 			menu["hide_on_load"] = data["hide_on_load"] or false
 			menu["ui_blur"] = data["ui_blur"] == nil and true or data["ui_blur"]
+			menu["ui_background"] = data["ui_background"] == nil and true or data["ui_background"]
 
 			pop_menu(true)
 
@@ -9875,7 +9995,6 @@ do
 			do_notifications = data["notifications"] or data["notifications"] == nil or false
 			menu_references["notifications"]:set_toggle(do_notifications)
 			menu_references["hide_on_load"]:set_toggle(menu["hide_on_load"])
-			menu_references["ui_blur"]:set_toggle(menu["ui_blur"])
 
 			if data["theme"] then
 				menu:load_theme(data["theme"])
@@ -9885,16 +10004,7 @@ do
 				menu_references["config_list"]:add_icon(data["autoload"], autoload)
 			end
 		else
-			writefile(
-				file_path .. "/data.dat",
-				http_service:JSONEncode({
-					["notifications"] = do_notifications,
-					["favorites"] = {},
-					["hide_on_load"] = false,
-					["ui_blur"] = true,
-					["theme"] = "",
-				})
-			)
+			ui_state["save_data"]()
 		end
 	end
 end
