@@ -1058,31 +1058,36 @@ do
 	})
 
 	do
-		local inside_obj = type(inside["object"]) == "table" and rawget(inside["object"], "__OBJECT")
-		if inside_obj then
+		local corner_clip = drawing_proxy["new"]("Square", {
+			["Parent"] = frame,
+			["Position"] = udim2_new(0, 0, 0, 0),
+			["Size"] = udim2_new(0, 240, 0, 200),
+			["Filled"] = true,
+			["Transparency"] = 0,
+			["ZIndex"] = 1,
+			["Visible"] = true,
+		})
+		local corner_clip_obj = type(corner_clip["object"]) == "table" and rawget(corner_clip["object"], "__OBJECT")
+		if corner_clip_obj then
 			local s = menu["ui_scale"] or 1
-			local blur_px = floor(42 * s + 0.5)
-			local spread_px = floor(8 * s + 0.5)
-			local mul = 2.4
+			local blur_px = floor(80 * s + 0.5)
+			local spread_px = floor(14 * s + 0.5)
+			local mul = 0.9
 
-			local corner_clip = create_instance("Frame", {
-				["Position"] = udim2_new(0, 0, 0, 0),
-				["Size"] = udim2_new(0, floor(100 * s + 0.5), 0, floor(110 * s + 0.5)),
-				["BackgroundTransparency"] = 1,
-				["BorderSizePixel"] = 0,
-				["ClipsDescendants"] = true,
-				["ZIndex"] = inside_obj["ZIndex"] + 1,
-				["Parent"] = inside_obj,
+			corner_clip_obj["ClipsDescendants"] = true
+			create_instance("UICorner", {
+				["CornerRadius"] = UDim.new(0, floor(4 * s + 0.5)),
+				["Parent"] = corner_clip_obj,
 			})
 
 			local corner_dot = create_instance("Frame", {
-				["Position"] = udim2_new(0, -floor(54 * s + 0.5), 0, -floor(54 * s + 0.5)),
-				["Size"] = udim2_new(0, floor(60 * s + 0.5), 0, floor(60 * s + 0.5)),
+				["Position"] = udim2_new(0, -floor(80 * s + 0.5), 0, -floor(80 * s + 0.5)),
+				["Size"] = udim2_new(0, floor(90 * s + 0.5), 0, floor(90 * s + 0.5)),
 				["BackgroundColor3"] = menu["colors"]["accent"],
 				["BackgroundTransparency"] = 0,
 				["BorderSizePixel"] = 0,
-				["ZIndex"] = inside_obj["ZIndex"] + 1,
-				["Parent"] = corner_clip,
+				["ZIndex"] = corner_clip_obj["ZIndex"],
+				["Parent"] = corner_clip_obj,
 			})
 			create_instance("UICorner", {
 				["CornerRadius"] = UDim.new(1, 0),
@@ -1092,7 +1097,7 @@ do
 			local shadow = create_instance("UIShadow", {
 				["Color"] = menu["colors"]["accent"],
 				["Spread"] = udim2_new(0, spread_px, 0, spread_px),
-				["Offset"] = udim2_new(0, floor(22 * s + 0.5), 0, floor(22 * s + 0.5)),
+				["Offset"] = udim2_new(0, floor(32 * s + 0.5), 0, floor(32 * s + 0.5)),
 				["Transparency"] = 1,
 				["Enabled"] = false,
 				["Parent"] = corner_dot,
@@ -7216,7 +7221,7 @@ do
 					shadow["Color"] = color
 				end
 
-				local inside_obj = type(inside["object"]) == "table" and rawget(inside["object"], "__OBJECT")
+				local inside_obj = typeof(inside["object"]) == "table" and rawget(inside["object"], "__OBJECT")
 				local border_stroke = inside_obj and create_instance("UIStroke", {
 					["Color"] = colors["border"],
 					["Thickness"] = 1,
