@@ -4846,7 +4846,7 @@ do
 		tween(right_side_cover, show_transparency, circular, out, 0.15)
 
 		if actives["old_tab"] then
-			tween(actives["old_tab"]["frame"], { ["tween_position"] = udim2_new(0, 10, 0, 62) }, circular, out, 0.15)
+			tween(actives["old_tab"]["frame"], { ["tween_position"] = udim2_new(0, 10, 0, 59) }, circular, out, 0.15)
 			tween(
 				actives["old_tab"]["text"],
 				{ ["Color"] = menu["colors"]["inactive_text"], ["tween_position"] = actives["old_tab"]["position"] },
@@ -4897,7 +4897,7 @@ do
 
 				local new_frame = tab["frame"]
 				new_frame["Visible"] = true
-				new_frame["Position"] = udim2_new(0, 10, 0, 62)
+				new_frame["Position"] = udim2_new(0, 10, 0, 59)
 				tween(new_frame, { ["tween_position"] = udim2_new(0, 10, 0, 56) }, circular, out, 0.15)
 			elseif actives["old_tab"] and actives["tab"] ~= actives["old_tab"] then
 				actives["old_tab"]["frame"]["Visible"] = false
@@ -5063,7 +5063,7 @@ do
 			}),
 			["frame"] = drawing_proxy["new"]("Square", {
 				["Parent"] = right_side,
-				["Position"] = udim2_new(0, 10, 0, 52),
+				["Position"] = udim2_new(0, 10, 0, 49),
 				["Size"] = udim2_new(1, -20, 1, -66),
 				["Filled"] = true,
 				["Transparency"] = 0,
