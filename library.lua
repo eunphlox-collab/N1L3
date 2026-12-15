@@ -2579,8 +2579,17 @@ do
 							end
 						end
 					end
+					local target_section = #result == 3 and settings_element["section"] or result[3]
 					if tab and actives["tab"] ~= tab then
 						set_active_tab(tab)
+					end
+					if
+						tab
+						and target_section
+						and target_section["subtab"]
+						and tab["active_subtab"] ~= target_section["subtab"]
+					then
+						tab:set_active_subtab(target_section["subtab"])
 					end
 					if settings then
 						if tab then
@@ -4630,14 +4639,25 @@ do
 				tween(tab["text"], transparency, exponential, out, 0.18)
 
 				if actives["tab"] == tab then
-					if tab["header_title"] then
-						tween(tab["header_title"], transparency, exponential, out, 0.18)
-					end
-					if tab["header_desc"] then
-						tween(tab["header_desc"], transparency, exponential, out, 0.18)
-					end
 					if tab["header_line"] then
 						tween(tab["header_line"], transparency, exponential, out, 0.18)
+					end
+					if tab["subtab_line"] then
+						tween(tab["subtab_line"], transparency, exponential, out, 0.18)
+					end
+					if tab["subtab_line_glow"] and tab["active_subtab"] then
+						tween(
+							tab["subtab_line_glow"],
+							menu_open and { Transparency = 0.25 } or hide_transparency,
+							exponential,
+							out,
+							0.18
+						)
+					end
+					if tab["ordered_subtabs"] then
+						for i = 1, #tab["ordered_subtabs"] do
+							tween(tab["ordered_subtabs"][i]["text"], transparency, exponential, out, 0.18)
+						end
 					end
 					for _, section in tab["sections"] do
 						tween(section["border"], transparency, exponential, out, 0.18)
@@ -4900,16 +4920,31 @@ do
 			if actives["tab"] == tab then
 				if actives["old_tab"] then
 					actives["old_tab"]["frame"]["Visible"] = false
+					if actives["old_tab"]["subtab_line_glow"] then
+						actives["old_tab"]["subtab_line_glow"]["Transparency"] = 0
+					end
 				end
 
 				tween(right_side_cover, hide_transparency, circular, out, 0.15)
 
 				local new_frame = tab["frame"]
 				new_frame["Visible"] = true
-				new_frame["Position"] = udim2_new(0, 10, 0, 64)
-				tween(new_frame, { ["tween_position"] = udim2_new(0, 10, 0, 54) }, circular, out, 0.15)
+				new_frame["Position"] = udim2_new(0, 10, 0, 62)
+				tween(new_frame, { ["tween_position"] = udim2_new(0, 10, 0, 52) }, circular, out, 0.15)
+				if tab["subtab_line_glow"] and tab["active_subtab"] then
+					tween(
+						tab["subtab_line_glow"],
+						menu_open and { Transparency = 0.25 } or hide_transparency,
+						circular,
+						out,
+						0.15
+					)
+				end
 			elseif actives["old_tab"] and actives["tab"] ~= actives["old_tab"] then
 				actives["old_tab"]["frame"]["Visible"] = false
+				if actives["old_tab"]["subtab_line_glow"] then
+					actives["old_tab"]["subtab_line_glow"]["Transparency"] = 0
+				end
 			end
 		end)
 		actives["tab"] = tab
@@ -5055,7 +5090,7 @@ do
 		return new_group
 	end
 
-	function group:create_tab(name, description)
+	function group:create_tab(name, subtabs)
 		local group_initial_offset = self["initial_offset"]
 		local ordered_tabs = self["ordered_tabs"]
 		local index = #ordered_tabs + 1
@@ -5074,18 +5109,16 @@ do
 			}),
 			["frame"] = drawing_proxy["new"]("Square", {
 				["Parent"] = right_side,
-				["Position"] = udim2_new(0, 10, 0, 54),
+				["Position"] = udim2_new(0, 10, 0, 52),
 				["Size"] = udim2_new(1, -20, 1, -62),
 				["Filled"] = true,
 				["Transparency"] = 0,
 				["Visible"] = false,
 			}),
 			["sections"] = {},
-			["ordered_sections"] = { [1] = {}, [2] = {} },
-			["auto_side"] = { [1] = false, [2] = false },
-			["scroll"] = { [1] = 0, [2] = 0 },
-			["target_scroll"] = { [1] = 0, [2] = 0 },
-			["max_y"] = { [1] = 0, [2] = 0 },
+			["subtabs"] = {},
+			["ordered_subtabs"] = {},
+			["active_subtab"] = nil,
 			["position"] = position,
 			["group"] = self,
 			["name"] = name,
@@ -5107,31 +5140,6 @@ do
 		new_tab["frame"]["clip_container"] = clip_frame
 		new_tab["clip_frame"] = clip_frame
 
-		local has_desc = type(description) == "string" and description ~= ""
-		new_tab["header_title"] = drawing_proxy["new"]("Text", {
-			["Color"] = menu["colors"]["active_text"],
-			["Text"] = name,
-			["Size"] = 15,
-			["Font"] = 1,
-			["Transparency"] = 1,
-			["Visible"] = true,
-			["Parent"] = new_tab["frame"],
-			["Position"] = has_desc and udim2_new(0, 3, 0, -47) or udim2_new(0, 3, 0, -39),
-			["ZIndex"] = 2,
-			["no_clip"] = true,
-		})
-		new_tab["header_desc"] = drawing_proxy["new"]("Text", {
-			["Color"] = menu["colors"]["inactive_text"],
-			["Text"] = has_desc and description or "",
-			["Size"] = 12,
-			["Font"] = 1,
-			["Transparency"] = 1,
-			["Visible"] = true,
-			["Parent"] = new_tab["frame"],
-			["Position"] = udim2_new(0, 3, 0, -30),
-			["ZIndex"] = 2,
-			["no_clip"] = true,
-		})
 		new_tab["header_line"] = drawing_proxy["new"]("Square", {
 			["Parent"] = new_tab["frame"],
 			["Position"] = udim2_new(0, 0, 0, -13),
@@ -5144,20 +5152,233 @@ do
 			["no_clip"] = true,
 		})
 
+		new_tab["subtab_line"] = drawing_proxy["new"]("Square", {
+			["Parent"] = new_tab["frame"],
+			["Position"] = udim2_new(0, 3, 0, -14),
+			["Size"] = udim2_new(0, 0, 0, 2),
+			["Color"] = menu["colors"]["accent"],
+			["Filled"] = true,
+			["Transparency"] = 1,
+			["ZIndex"] = 3,
+			["Visible"] = false,
+			["no_clip"] = true,
+		})
+		new_tab["subtab_line_glow"] = ui_state["create_glow"](new_tab["subtab_line"], 14, 2, 2.5)
+
+		new_tab["set_active_subtab"] = function(tab_self, subtab)
+			if not subtab or tab_self["active_subtab"] == subtab then
+				return
+			end
+
+			if actives["dropdown"] then
+				close_dropdown(actives["dropdown"])
+			end
+			if actives["colorpicker"] then
+				if moving then
+					moving:Disconnect()
+					moving = nil
+				end
+				close_colorpicker(actives["colorpicker"])
+			end
+			if actives["keybind"] then
+				close_keybind(actives["keybind"])
+			end
+			if actives["context"] then
+				close_context(actives["context"])
+			end
+			if actives["settings"] then
+				close_settings(actives["settings"])
+			end
+
+			local old = tab_self["active_subtab"]
+			tab_self["active_subtab"] = subtab
+
+			if old then
+				tween(old["text"], { Color = menu["colors"]["inactive_text"] }, circular, out, 0.15)
+				old["frame"]["Visible"] = false
+			end
+
+			tween(subtab["text"], { Color = menu["colors"]["active_text"] }, circular, out, 0.15)
+			subtab["frame"]["Visible"] = true
+			subtab["frame"]["Position"] = udim2_new(0, 0, 0, 8)
+			tween(subtab["frame"], { tween_position = udim2_new(0, 0, 0, 0) }, circular, out, 0.15)
+
+			tween(tab_self["subtab_line"], {
+				tween_position = udim2_new(0, subtab["x"], 0, -14),
+				tween_size = udim2_new(0, subtab["w"], 0, 2),
+			}, circular, out, 0.15)
+		end
+
+		new_tab["create_subtab"] = function(tab_self, sub_name)
+			if tab_self["subtabs"][sub_name] then
+				return tab_self["subtabs"][sub_name]
+			end
+
+			local ordered = tab_self["ordered_subtabs"]
+			local x = 3
+			for i = 1, #ordered do
+				x += ordered[i]["w"] + 18
+			end
+
+			local sub_text = drawing_proxy["new"]("Text", {
+				["Color"] = menu["colors"]["inactive_text"],
+				["Text"] = sub_name,
+				["Size"] = 13,
+				["Font"] = 1,
+				["Transparency"] = 1,
+				["Visible"] = true,
+				["Parent"] = tab_self["frame"],
+				["Position"] = udim2_new(0, x, 0, -34),
+				["ZIndex"] = 3,
+				["no_clip"] = true,
+			})
+			local w = sub_text["TextBounds"]["X"]
+
+			local sub_btn = drawing_proxy["new"]("Square", {
+				["Parent"] = tab_self["frame"],
+				["Position"] = udim2_new(0, x - 2, 0, -37),
+				["Size"] = udim2_new(0, w + 4, 0, 22),
+				["Filled"] = true,
+				["Transparency"] = 0,
+				["ZIndex"] = 3,
+				["Visible"] = true,
+				["no_clip"] = true,
+			})
+
+			local sub_frame = drawing_proxy["new"]("Square", {
+				["Parent"] = tab_self["frame"],
+				["Position"] = udim2_new(0, 0, 0, 0),
+				["Size"] = udim2_new(1, 0, 1, 0),
+				["Filled"] = true,
+				["Transparency"] = 0,
+				["Visible"] = false,
+			})
+
+			local subtab = {
+				["name"] = sub_name,
+				["tab"] = tab_self,
+				["group"] = self,
+				["text"] = sub_text,
+				["button"] = sub_btn,
+				["frame"] = sub_frame,
+				["x"] = x,
+				["w"] = w,
+				["sections"] = {},
+				["ordered_sections"] = { [1] = {}, [2] = {} },
+				["auto_side"] = { [1] = false, [2] = false },
+				["scroll"] = { [1] = 0, [2] = 0 },
+				["max_y"] = { [1] = 0, [2] = 0 },
+			}
+
+			subtab["update_scroll"] = function(s_self, side, animate)
+				if s_self["auto_side"][side] then
+					local y = 0
+					local list = s_self["ordered_sections"][side]
+					for i = 1, #list do
+						local sec = list[i]
+						sec["auto_y"] = y
+						y += (sec["auto_h"] or 24) + 12
+					end
+					s_self["max_y"][side] = y > 0 and (y - 12) or 0
+
+					local max_scroll = math["max"](0, s_self["max_y"][side] - tab_self["frame"]["real_size"]["Y"])
+					local scroll = clamp(s_self["scroll"][side], 0, max_scroll)
+					s_self["scroll"][side] = scroll
+
+					for i = 1, #list do
+						local sec = list[i]
+						local pos = udim2_new(side == 1 and 0 or 0.5, side == 1 and 0 or 5, 0, sec["auto_y"] - scroll)
+						if animate then
+							tween(sec["border"], { tween_position = pos }, exponential, out, 0.18)
+						else
+							sec["border"]["Position"] = pos
+						end
+					end
+					return
+				end
+
+				local scroll = s_self["scroll"][side]
+				for _, sec in s_self["sections"] do
+					if sec["side"] == side and sec["y_position"] ~= nil then
+						local new_y = sec["y_position"] - scroll
+						local pos = udim2_new(
+							side == 1 and 0 or 0.5,
+							side == 1 and 0 or 5,
+							new_y,
+							sec["y_position"] ~= 0 and 10 or 0
+						)
+						if animate then
+							tween(sec["border"], { tween_position = pos }, exponential, out, 0.18)
+						else
+							sec["border"]["Position"] = pos
+						end
+					end
+				end
+			end
+
+			subtab["create_section"] = function(_, sec_name, side, size, y_position)
+				return self:create_section(tab_self["name"], sec_name, side, size, y_position, sub_name)
+			end
+
+			subtab["create_panel_section"] = function(_, sec_name, side, favorites, configs)
+				return self:create_panel_section(tab_self["name"], sec_name, side, favorites, configs, sub_name)
+			end
+
+			create_click_connection(sub_btn, sub_btn, function()
+				tab_self:set_active_subtab(subtab)
+			end)
+			create_hover_connection(sub_btn, sub_btn, function()
+				if tab_self["active_subtab"] ~= subtab then
+					tween(sub_text, { Color = menu["colors"]["highlighted"] }, circular, out, 0.17)
+				end
+			end, function()
+				if tab_self["active_subtab"] ~= subtab then
+					tween(sub_text, { Color = menu["colors"]["inactive_text"] }, circular, out, 0.17)
+				end
+			end)
+
+			tab_self["subtabs"][sub_name] = subtab
+			ordered[#ordered + 1] = subtab
+
+			if tab_self["active_subtab"] == nil then
+				tab_self["active_subtab"] = subtab
+				sub_text["Color"] = menu["colors"]["active_text"]
+				sub_frame["Visible"] = true
+				tab_self["subtab_line"]["Position"] = udim2_new(0, x, 0, -14)
+				tab_self["subtab_line"]["Size"] = udim2_new(0, w, 0, 2)
+				tab_self["subtab_line"]["Visible"] = true
+				if tab_self["subtab_line_glow"] and actives["tab"] == tab_self and menu_open then
+					tab_self["subtab_line_glow"]["Transparency"] = 0.25
+				end
+			end
+
+			return subtab
+		end
+
 		new_tab["destroy"] = function(self)
 			if not self or not self["text"] then
 				error("attempt to destroy nil tab")
 				return
 			end
-			self["text"]:Destroy()
-			self["header_title"]:Destroy()
-			self["header_desc"]:Destroy()
+			for i = #self["sections"], 1, -1 do
+				self["sections"][i]:destroy()
+			end
+			for i = 1, #self["ordered_subtabs"] do
+				local sub = self["ordered_subtabs"][i]
+				click_connections[sub["button"]] = nil
+				hover_connections[sub["button"]] = nil
+				sub["text"]:Destroy()
+				sub["button"]:Destroy()
+				sub["frame"]:Destroy()
+			end
+			if self["subtab_line_glow"] then
+				self["subtab_line_glow"]:Destroy()
+			end
+			self["subtab_line"]:Destroy()
 			self["header_line"]:Destroy()
+			self["text"]:Destroy()
 			self["clip_frame"]:Destroy()
 			self["frame"]:Destroy()
-			for _, section in self["sections"] do
-				section:destroy()
-			end
 
 			self["group"]:remove_tab(name)
 		end
@@ -5194,6 +5415,12 @@ do
 			end
 		end)
 
+		if type(subtabs) == "table" then
+			for i = 1, #subtabs do
+				new_tab:create_subtab(subtabs[i])
+			end
+		end
+
 		if actives["tab"] == nil then
 			set_active_tab(new_tab)
 		end
@@ -5202,59 +5429,18 @@ do
 			menu.update_layout()
 		end
 
-		new_tab["update_scroll"] = function(self, side, animate)
-			if self["auto_side"][side] then
-				local y = 0
-				local list = self["ordered_sections"][side]
-				for i = 1, #list do
-					local sec = list[i]
-					sec["auto_y"] = y
-					y += (sec["auto_h"] or 24) + 12
-				end
-				self["max_y"][side] = y > 0 and (y - 12) or 0
-
-				local max_scroll = math["max"](0, self["max_y"][side] - self["frame"]["real_size"]["Y"])
-				local scroll = clamp(self["scroll"][side], 0, max_scroll)
-				self["scroll"][side] = scroll
-
-				for i = 1, #list do
-					local sec = list[i]
-					local pos = udim2_new(side == 1 and 0 or 0.5, side == 1 and 0 or 5, 0, sec["auto_y"] - scroll)
-					if animate then
-						tween(sec["border"], { tween_position = pos }, exponential, out, 0.18)
-					else
-						sec["border"]["Position"] = pos
-					end
-				end
-				return
-			end
-
-			local scroll = self["scroll"][side]
-			for _, sec in self["sections"] do
-				if sec["side"] == side and sec["y_position"] ~= nil then
-					local new_y = sec["y_position"] - scroll
-					local pos = udim2_new(
-						side == 1 and 0 or 0.5,
-						side == 1 and 0 or 5,
-						new_y,
-						sec["y_position"] ~= 0 and 10 or 0
-					)
-					if animate then
-						tween(sec["border"], { tween_position = pos }, exponential, out, 0.18)
-					else
-						sec["border"]["Position"] = pos
-					end
-				end
-			end
-		end
-
 		create_scroll_connection(new_tab["frame"], new_tab["frame"], function(is_up)
+			local sub = new_tab["active_subtab"]
+			if not sub then
+				return false
+			end
+
 			local frame_obj = new_tab["frame"]
 			local mouse_x = get_mouse_location(user_input_service)["X"]
 			local side = mouse_x < (frame_obj["real_position"]["X"] + frame_obj["real_size"]["X"] * 0.5) and 1 or 2
-			local is_auto = new_tab["auto_side"][side]
-			local max_scroll = is_auto and math["max"](0, new_tab["max_y"][side] - frame_obj["real_size"]["Y"])
-				or math["max"](0, new_tab["max_y"][side] - 1)
+			local is_auto = sub["auto_side"][side]
+			local max_scroll = is_auto and math["max"](0, sub["max_y"][side] - frame_obj["real_size"]["Y"])
+				or math["max"](0, sub["max_y"][side] - 1)
 
 			if max_scroll <= 0 then
 				return false
@@ -5281,13 +5467,13 @@ do
 			end
 
 			local step = is_auto and 60 or 0.14
-			local next_scroll = clamp(new_tab["scroll"][side] + (is_up and -step or step), 0, max_scroll)
-			if next_scroll == new_tab["scroll"][side] then
+			local next_scroll = clamp(sub["scroll"][side] + (is_up and -step or step), 0, max_scroll)
+			if next_scroll == sub["scroll"][side] then
 				return
 			end
 
-			new_tab["scroll"][side] = next_scroll
-			new_tab:update_scroll(side, true)
+			sub["scroll"][side] = next_scroll
+			sub:update_scroll(side, true)
 		end)
 
 		return new_tab
@@ -5364,18 +5550,24 @@ do
 	local section = {}
 	section["__index"] = section
 
-	function group:create_section(tab_name, name, side, size, y_position)
+	function group:create_section(tab_name, name, side, size, y_position, subtab_name)
 		local tab = self["tabs"][tab_name]
 		if not tab then
 			return nil
 		end
 
-		local tab_frame = tab["frame"]
+		local subtab = subtab_name and (tab["subtabs"][subtab_name] or tab:create_subtab(subtab_name))
+			or tab["active_subtab"]
+			or tab["ordered_subtabs"][1]
+			or tab:create_subtab(tab["name"])
+
+		local tab_frame = subtab["frame"]
 		local auto_size = size == nil
 		local y_position = y_position or 0
 
 		local new_section = setmetatable({
 			["tab"] = tab,
+			["subtab"] = subtab,
 			["name"] = name,
 			["side"] = side,
 			["size"] = size,
@@ -5464,20 +5656,21 @@ do
 		new_section["line"] = section_line
 		new_section["holder"] = element_holder
 
-		tab["sections"][name] = new_section
+		tab["sections"][#tab["sections"] + 1] = new_section
+		subtab["sections"][#subtab["sections"] + 1] = new_section
 
 		if auto_size then
-			tab["auto_side"][side] = true
-			local list = tab["ordered_sections"][side]
+			subtab["auto_side"][side] = true
+			local list = subtab["ordered_sections"][side]
 			list[#list + 1] = new_section
 		else
 			local end_y = y_position + size
-			if end_y > tab["max_y"][side] then
-				tab["max_y"][side] = end_y
+			if end_y > subtab["max_y"][side] then
+				subtab["max_y"][side] = end_y
 			end
 		end
 
-		tab:update_scroll(side)
+		subtab:update_scroll(side)
 
 		return new_section
 	end
@@ -5485,14 +5678,20 @@ do
 	local panel_section = {}
 	panel_section["__index"] = panel_section
 
-	function group:create_panel_section(tab_name, name, side, favorites, configs)
+	function group:create_panel_section(tab_name, name, side, favorites, configs, subtab_name)
 		local tab = self["tabs"][tab_name]
 		if not tab then
 			return nil
 		end
 
+		local subtab = subtab_name and (tab["subtabs"][subtab_name] or tab:create_subtab(subtab_name))
+			or tab["active_subtab"]
+			or tab["ordered_subtabs"][1]
+			or tab:create_subtab(tab["name"])
+
 		local new_section = setmetatable({
 			["tab"] = tab,
+			["subtab"] = subtab,
 			["name"] = name,
 			["total_y_size"] = 30,
 			["scroll_index"] = 1,
@@ -5503,7 +5702,7 @@ do
 			["configs"] = configs,
 		}, panel_section)
 
-		local tab_frame = tab["frame"]
+		local tab_frame = subtab["frame"]
 
 		local section_border = drawing_proxy["new"]("Image", {
 			["Parent"] = tab_frame,
@@ -5618,7 +5817,8 @@ do
 		new_section["search_text"] = search_text
 		new_section["search_image"] = search_image
 
-		tab["sections"][name] = new_section
+		tab["sections"][#tab["sections"] + 1] = new_section
+		subtab["sections"][#subtab["sections"] + 1] = new_section
 
 		create_hover_connection(element_holder, search_border, function()
 			if not actives["panel"] then
@@ -7283,7 +7483,7 @@ do
 			local h = math["max"](24, self["total_y_size"] + 3)
 			self["auto_h"] = h
 			self["border"]["Size"] = udim2_new(0.5, -5, 0, h)
-			self["tab"]:update_scroll(self["side"])
+			(self["subtab"] or self["tab"]):update_scroll(self["side"])
 		end
 
 		return new_element
@@ -7319,9 +7519,29 @@ do
 			return
 		end
 		local tab = self["tab"]
+		local subtab = self["subtab"]
 		local side = self["side"]
-		if tab and side and tab["ordered_sections"] then
-			local list = tab["ordered_sections"][side]
+		local target = subtab or tab
+		if target and side and target["ordered_sections"] then
+			local list = target["ordered_sections"][side]
+			for i = 1, #list do
+				if list[i] == self then
+					remove(list, i)
+					break
+				end
+			end
+		end
+		if subtab and subtab["sections"] then
+			local list = subtab["sections"]
+			for i = 1, #list do
+				if list[i] == self then
+					remove(list, i)
+					break
+				end
+			end
+		end
+		if tab and tab["sections"] then
+			local list = tab["sections"]
 			for i = 1, #list do
 				if list[i] == self then
 					remove(list, i)
@@ -7339,8 +7559,8 @@ do
 				self[_] = nil
 			end
 		end
-		if tab and side and tab["update_scroll"] then
-			tab:update_scroll(side)
+		if target and side and target["update_scroll"] then
+			target:update_scroll(side)
 		end
 	end
 
@@ -7566,6 +7786,12 @@ do
 				group["line"]["Color"] = color
 
 				for name, tab in group["tabs"] do
+					if tab["subtab_line"] then
+						tab["subtab_line"]["Color"] = color
+					end
+					if tab["subtab_line_glow"] then
+						tab["subtab_line_glow"]["Color"] = color
+					end
 					for _, section in tab["sections"] do
 						section["line_two"]["Color"] = color
 						section["line"]["Color"] = color
@@ -8998,8 +9224,8 @@ do
 							if actives["tab"] == tab then
 								tab["text"]["Color"] = color
 							end
-							if tab["header_title"] then
-								tab["header_title"]["Color"] = color
+							if tab["active_subtab"] and tab["active_subtab"]["text"] then
+								tab["active_subtab"]["text"]["Color"] = color
 							end
 							for _, section in tab["sections"] do
 								for _, element in section["elements"] do
@@ -9049,8 +9275,13 @@ do
 							if actives["tab"] ~= tab then
 								tab["text"]["Color"] = color
 							end
-							if tab["header_desc"] then
-								tab["header_desc"]["Color"] = color
+							if tab["ordered_subtabs"] then
+								for i = 1, #tab["ordered_subtabs"] do
+									local sub = tab["ordered_subtabs"][i]
+									if tab["active_subtab"] ~= sub then
+										sub["text"]["Color"] = color
+									end
+								end
 							end
 							for _, section in tab["sections"] do
 								local search_image = section["search_image"]
