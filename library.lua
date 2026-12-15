@@ -1168,6 +1168,8 @@ do
 		["Visible"] = true,
 	})
 
+	ui_state["tab_line_glow"] = ui_state["create_glow"](tab_line, 12, 1, 1.2)
+
 	local search_border = drawing_proxy["new"]("Image", {
 		["Parent"] = frame,
 		["Position"] = udim2_new(0, 11, 1, -32),
@@ -4427,6 +4429,15 @@ do
 
 		tween(settings_image, transparency, exponential, out, 0.18)
 		tween(tab_line, half_transparency, exponential, out, 0.18)
+		if ui_state["tab_line_glow"] then
+			tween(
+				ui_state["tab_line_glow"],
+				menu_open and { Transparency = 0.22 } or hide_transparency,
+				exponential,
+				out,
+				0.18
+			)
+		end
 		tween(search_border, transparency, exponential, out, 0.18)
 		tween(search_inside, transparency, exponential, out, 0.18)
 		tween(search_text, transparency, exponential, out, 0.18)
@@ -4659,6 +4670,16 @@ do
 			tab_line["Transparency"] = 0
 			tab_line["Position"] = udim2_new(0, tab_position["X"]["Offset"], 0, tab_position["Y"]["Offset"] + 1)
 			tween(tab_line, half_transparency, circular, out, 0.2)
+			if ui_state["tab_line_glow"] then
+				ui_state["tab_line_glow"]["Transparency"] = 0
+				tween(
+					ui_state["tab_line_glow"],
+					menu_open and { Transparency = 0.22 } or hide_transparency,
+					circular,
+					out,
+					0.2
+				)
+			end
 		end
 
 		tween(tab["text"], {
@@ -5840,7 +5861,7 @@ do
 					["Visible"] = true,
 				})
 
-				local toggle_glow = ui_state["create_glow"](toggle_border, 16, 2, 0.9)
+				local toggle_glow = ui_state["create_glow"](toggle_border, 0, 0, 0)
 
 				new_element["drawings"]["toggle_glow"] = toggle_glow
 				new_element["drawings"]["toggle_border"] = toggle_border
@@ -5938,7 +5959,7 @@ do
 					["Visible"] = true,
 				})
 
-				local slider_glow = ui_state["create_glow"](slider_fill, 24, 1, 1)
+				local slider_glow = ui_state["create_glow"](slider_fill, 0, 0, 0)
 
 				new_element["drawings"]["slider_glow"] = slider_glow
 				new_element["drawings"]["slider_border"] = slider_border
@@ -7249,6 +7270,9 @@ do
 			menu["colors"]["accent"] = color
 
 			tab_line["Color"] = color
+			if ui_state["tab_line_glow"] then
+				ui_state["tab_line_glow"]["Color"] = color
+			end
 			drag_logo["Color"] = color
 			ui_state["frame_glow"]["Color"] = color
 			ui_state["drag_glow"]["Color"] = color
