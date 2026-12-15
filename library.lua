@@ -5852,7 +5852,7 @@ do
 				})
 				local checkmark = drawing_proxy["new"]("Image", {
 					["Parent"] = toggle_inside,
-					["Position"] = udim2_new(0, 1, 0, 1),
+					["Position"] = udim2_new(0, 1, 0, 2),
 					["Size"] = udim2_new(1, -2, 1, -2),
 					["Data"] = checkmark_image_data,
 					["Transparency"] = 0,
