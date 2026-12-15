@@ -349,6 +349,8 @@ local menu = {
 	groups = {},
 	favorites = {},
 	autoload = nil,
+	width = getgenv().menu_width or 575,
+	height = getgenv().menu_height or 450,
 	ui_blur = true,
 	ui_background = true,
 	initial_base_offset = 75,
@@ -552,9 +554,9 @@ do
 	)
 	local menu_position = udim2_new(
 		0,
-		(camera["ViewportSize"]["X"] / menu["ui_scale"]) / 2 - 575 / 2,
+		(camera["ViewportSize"]["X"] / menu["ui_scale"]) / 2 - menu["width"] / 2,
 		0,
-		(camera["ViewportSize"]["Y"] / menu["ui_scale"]) / 2 - 450 * 0.5
+		(camera["ViewportSize"]["Y"] / menu["ui_scale"]) / 2 - menu["height"] * 0.5
 	)
 
 	local half_transparency = { Transparency = 0.5 }
@@ -1087,7 +1089,7 @@ do
 
 	local frame = drawing_proxy["new"]("Image", {
 		["Position"] = menu_position,
-		["Size"] = udim2_new(0, 575, 0, 450),
+		["Size"] = udim2_new(0, menu["width"], 0, menu["height"]),
 		["Color"] = menu["colors"]["background"],
 		["Rounding"] = 4,
 		["Data"] = pixel_image_data,
@@ -3823,6 +3825,12 @@ do
 		panel:update_position()
 	end
 
+	local get_panel_max_items = function(panel)
+		local holder = panel and panel["holder"]
+		local h = holder and holder["real_size"]["Y"] or 0
+		return math["max"](1, floor((h - 20) / 30))
+	end
+
 	local do_panel_search = function(search_text)
 		if not actives["panel"] then
 			return
@@ -3831,6 +3839,7 @@ do
 		actives["panel"]["scroll_index"] = 1
 
 		local elements = actives["panel"]["elements"]
+		local max_items = get_panel_max_items(actives["panel"])
 		local search_text = search_text:lower()
 		local search_index = 0
 
@@ -3841,7 +3850,7 @@ do
 			local text = drawings["text"]
 			local text2 = element["text2"]
 			if
-				search_index < 11
+				search_index < max_items
 				and (text["Text"]:lower():find(search_text) or text2 and text2:lower():find(search_text))
 			then
 				search_index += 1
@@ -4846,7 +4855,7 @@ do
 		tween(right_side_cover, show_transparency, circular, out, 0.15)
 
 		if actives["old_tab"] then
-			tween(actives["old_tab"]["frame"], { ["tween_position"] = udim2_new(0, 10, 0, 62) }, circular, out, 0.15)
+			tween(actives["old_tab"]["frame"], { ["tween_position"] = udim2_new(0, 10, 0, 64) }, circular, out, 0.15)
 			tween(
 				actives["old_tab"]["text"],
 				{ ["Color"] = menu["colors"]["inactive_text"], ["tween_position"] = actives["old_tab"]["position"] },
@@ -4897,8 +4906,8 @@ do
 
 				local new_frame = tab["frame"]
 				new_frame["Visible"] = true
-				new_frame["Position"] = udim2_new(0, 10, 0, 62)
-				tween(new_frame, { ["tween_position"] = udim2_new(0, 10, 0, 52) }, circular, out, 0.15)
+				new_frame["Position"] = udim2_new(0, 10, 0, 64)
+				tween(new_frame, { ["tween_position"] = udim2_new(0, 10, 0, 54) }, circular, out, 0.15)
 			elseif actives["old_tab"] and actives["tab"] ~= actives["old_tab"] then
 				actives["old_tab"]["frame"]["Visible"] = false
 			end
@@ -4975,8 +4984,10 @@ do
 			end
 		end
 
-		local size = current_y_offset > 405 and udim2_new(0, 575, 0, 450 + (current_y_offset - 405))
-			or udim2_new(0, 575, 0, 450)
+		local min_y = menu["height"] - 45
+		local size = current_y_offset > min_y
+				and udim2_new(0, menu["width"], 0, menu["height"] + (current_y_offset - min_y))
+			or udim2_new(0, menu["width"], 0, menu["height"])
 		drag_frame["Size"] = size
 		frame["Size"] = size
 	end
@@ -5063,7 +5074,7 @@ do
 			}),
 			["frame"] = drawing_proxy["new"]("Square", {
 				["Parent"] = right_side,
-				["Position"] = udim2_new(0, 10, 0, 52),
+				["Position"] = udim2_new(0, 10, 0, 54),
 				["Size"] = udim2_new(1, -20, 1, -62),
 				["Filled"] = true,
 				["Transparency"] = 0,
@@ -5105,7 +5116,7 @@ do
 			["Transparency"] = 1,
 			["Visible"] = true,
 			["Parent"] = new_tab["frame"],
-			["Position"] = has_desc and udim2_new(0, 3, 0, -45) or udim2_new(0, 3, 0, -37),
+			["Position"] = has_desc and udim2_new(0, 3, 0, -47) or udim2_new(0, 3, 0, -39),
 			["ZIndex"] = 2,
 			["no_clip"] = true,
 		})
@@ -5117,7 +5128,7 @@ do
 			["Transparency"] = 1,
 			["Visible"] = true,
 			["Parent"] = new_tab["frame"],
-			["Position"] = udim2_new(0, 3, 0, -28),
+			["Position"] = udim2_new(0, 3, 0, -30),
 			["ZIndex"] = 2,
 			["no_clip"] = true,
 		})
@@ -5625,8 +5636,11 @@ do
 
 		create_scroll_connection(section_border, section_border, function(is_up)
 			local old_scroll_index = new_section["scroll_index"]
-			new_section["scroll_index"] =
-				clamp(old_scroll_index + (is_up and -1 or 1), 1, 1 + clamp(#new_section["elements"] - 11, 0, 1000))
+			new_section["scroll_index"] = clamp(
+				old_scroll_index + (is_up and -1 or 1),
+				1,
+				1 + clamp(#new_section["elements"] - get_panel_max_items(new_section), 0, 1000)
+			)
 			new_section:update_position()
 		end)
 
@@ -5703,7 +5717,8 @@ do
 			new_item["icons"][i] = { icon, name }
 		end
 
-		self["scroll_index"] = clamp(self["scroll_index"], 1, 1 + clamp(#self["elements"] - 11, 0, 1000))
+		self["scroll_index"] =
+			clamp(self["scroll_index"], 1, 1 + clamp(#self["elements"] - get_panel_max_items(self), 0, 1000))
 
 		local x = 4 + #icons * 15
 		text["Position"] = udim2_new(0, x, 0, 3)
@@ -5847,7 +5862,8 @@ do
 			drawings[_] = nil
 		end
 
-		self["scroll_index"] = clamp(self["scroll_index"], 1, 1 + clamp(#self["elements"] - 11, 0, 1000))
+		self["scroll_index"] =
+			clamp(self["scroll_index"], 1, 1 + clamp(#self["elements"] - get_panel_max_items(self), 0, 1000))
 
 		if not delay then
 			self:update_position()
@@ -6005,9 +6021,10 @@ do
 			end
 		end
 
+		local max_items = get_panel_max_items(self)
 		for i = 1, #fake_elements do
 			local frame = fake_elements[i]["drawings"]["border"]
-			if i >= scroll_index and i < scroll_index + 11 then
+			if i >= scroll_index and i < scroll_index + max_items then
 				frame["Visible"] = true
 				frame["Position"] = udim2_new(0, 0, 0, 30 + (i - scroll_index) * 30)
 			else
