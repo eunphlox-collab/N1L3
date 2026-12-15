@@ -6141,7 +6141,7 @@ do
 				end
 				textbox_clip["clip_container"] = textbox_clip
 				local textbox_text = drawing_proxy["new"]("Text", {
-					["Color"] = menu["colors"]["active_text"],
+					["Color"] = menu["colors"]["dark_text"],
 					["Text"] = "...",
 					["Size"] = 12,
 					["Font"] = 1,
@@ -6199,7 +6199,7 @@ do
 					["Visible"] = true,
 				})
 				local dropdown_text = drawing_proxy["new"]("Text", {
-					["Color"] = menu["colors"]["active_text"],
+					["Color"] = menu["colors"]["dark_text"],
 					["Text"] = "none",
 					["Size"] = 12,
 					["Font"] = 1,
@@ -8702,12 +8702,19 @@ do
 							for _, section in tab["sections"] do
 								for _, element in section["elements"] do
 									local drawings = element["drawings"]
+									local text = drawings["dropdown_text"]
 									local dropdown_arrow = drawings["dropdown_arrow"]
 									local button_text = drawings["button_text"]
 									local button_icon = drawings["button_icon"]
+									local textbox_text = drawings["textbox_text"]
 									local keybind_text = drawings["keybind_text"]
 									local slider_text = drawings["slider_text"]
+
 									local text2 = drawings["text2"]
+
+									if text then
+										text["Color"] = color
+									end
 
 									if text2 then
 										text2["Color"] = color
@@ -8715,6 +8722,10 @@ do
 
 									if button_text then
 										button_text["Color"] = color
+									end
+
+									if textbox_text then
+										textbox_text["Color"] = color
 									end
 
 									if button_icon then
@@ -8740,12 +8751,22 @@ do
 					for _, settings in menu["settings"] do
 						for _, element in settings["elements"] do
 							local drawings = element["drawings"]
+							local text = drawings["dropdown_text"]
 							local dropdown_arrow = drawings["dropdown_arrow"]
 							local slider_text = drawings["slider_text"]
 							local text2 = drawings["text2"]
 							local button_text = drawings["button_text"]
 							local button_icon = drawings["button_icon"]
+							local textbox_text = drawings["textbox_text"]
 							local keybind_text = drawings["keybind_text"]
+
+							if text then
+								text["Color"] = color
+							end
+
+							if textbox_text then
+								textbox_text["Color"] = color
+							end
 
 							if dropdown_arrow then
 								dropdown_arrow["Color"] = color
