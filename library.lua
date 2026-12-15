@@ -8446,7 +8446,7 @@ do
 					list_frame["Color"] = color
 					search_out_border["Color"] = color
 					for _, drawings in list_drawings do
-						drawings["inside"]["Color"] = color
+						drawings["frame"]["Color"] = color
 					end
 
 					for _, settings in menu["settings"] do
