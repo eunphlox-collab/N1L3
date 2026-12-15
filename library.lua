@@ -5938,7 +5938,7 @@ do
 					["Visible"] = true,
 				})
 
-				local slider_glow = ui_state["create_glow"](slider_fill, 16, 1, 0.9)
+				local slider_glow = ui_state["create_glow"](slider_fill, 24, 1, 1)
 
 				new_element["drawings"]["slider_glow"] = slider_glow
 				new_element["drawings"]["slider_border"] = slider_border
