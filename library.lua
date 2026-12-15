@@ -1061,27 +1061,27 @@ do
 		local inside_obj = type(inside["object"]) == "table" and rawget(inside["object"], "__OBJECT")
 		if inside_obj then
 			local s = menu["ui_scale"] or 1
-			local blur_px = floor(55 * s + 0.5)
-			local spread_px = floor(6 * s + 0.5)
-			local mul = 1.4
+			local blur_px = floor(42 * s + 0.5)
+			local spread_px = floor(8 * s + 0.5)
+			local mul = 2.4
 
 			local corner_clip = create_instance("Frame", {
 				["Position"] = udim2_new(0, 0, 0, 0),
-				["Size"] = udim2_new(0, floor(100 * s + 0.5), 0, floor(180 * s + 0.5)),
+				["Size"] = udim2_new(0, floor(100 * s + 0.5), 0, floor(110 * s + 0.5)),
 				["BackgroundTransparency"] = 1,
 				["BorderSizePixel"] = 0,
 				["ClipsDescendants"] = true,
-				["ZIndex"] = inside_obj["ZIndex"],
+				["ZIndex"] = inside_obj["ZIndex"] + 1,
 				["Parent"] = inside_obj,
 			})
 
 			local corner_dot = create_instance("Frame", {
-				["Position"] = udim2_new(0, -floor(18 * s + 0.5), 0, -floor(18 * s + 0.5)),
-				["Size"] = udim2_new(0, floor(20 * s + 0.5), 0, floor(20 * s + 0.5)),
+				["Position"] = udim2_new(0, -floor(54 * s + 0.5), 0, -floor(54 * s + 0.5)),
+				["Size"] = udim2_new(0, floor(60 * s + 0.5), 0, floor(60 * s + 0.5)),
 				["BackgroundColor3"] = menu["colors"]["accent"],
 				["BackgroundTransparency"] = 0,
 				["BorderSizePixel"] = 0,
-				["ZIndex"] = inside_obj["ZIndex"],
+				["ZIndex"] = inside_obj["ZIndex"] + 1,
 				["Parent"] = corner_clip,
 			})
 			create_instance("UICorner", {
@@ -1092,21 +1092,26 @@ do
 			local shadow = create_instance("UIShadow", {
 				["Color"] = menu["colors"]["accent"],
 				["Spread"] = udim2_new(0, spread_px, 0, spread_px),
-				["Offset"] = udim2_new(0, 0, 0, 0),
+				["Offset"] = udim2_new(0, floor(22 * s + 0.5), 0, floor(22 * s + 0.5)),
 				["Transparency"] = 1,
 				["Enabled"] = false,
 				["Parent"] = corner_dot,
 			})
-			pcall(function()
-				local br_type = typeof(shadow["BlurRadius"])
-				if br_type == "UDim" then
-					shadow["BlurRadius"] = UDim.new(0, blur_px)
-				elseif br_type == "UDim2" then
-					shadow["BlurRadius"] = udim2_new(0, blur_px, 0, blur_px)
-				else
-					shadow["BlurRadius"] = blur_px
+			for _, prop in { "BlurRadius", "Blur", "BlurSize" } do
+				local ok = pcall(function()
+					local t = typeof(shadow[prop])
+					if t == "UDim" then
+						shadow[prop] = UDim.new(0, blur_px)
+					elseif t == "UDim2" then
+						shadow[prop] = udim2_new(0, blur_px, 0, blur_px)
+					else
+						shadow[prop] = blur_px
+					end
+				end)
+				if ok then
+					break
 				end
-			end)
+			end
 
 			local state = {
 				["Transparency"] = 0,
@@ -1139,6 +1144,7 @@ do
 		["Position"] = udim2_new(0, 15, 0, 15),
 		["Parent"] = inside,
 		["Size"] = udim2_new(0, 35, 0, 35),
+		["ZIndex"] = 2,
 		["Visible"] = true,
 		["Transparency"] = 1,
 	})
@@ -1150,6 +1156,7 @@ do
 		["Parent"] = logo,
 		["Position"] = udim2_new(1, 5, 0, 4),
 		["Size"] = 15,
+		["ZIndex"] = 2,
 		["Visible"] = true,
 		["Transparency"] = 1,
 	})
@@ -1161,6 +1168,7 @@ do
 		["Parent"] = logo,
 		["Position"] = udim2_new(1, 5, 0, 19),
 		["Size"] = 14,
+		["ZIndex"] = 2,
 		["Visible"] = true,
 		["Transparency"] = 1,
 	})
@@ -1413,7 +1421,7 @@ do
 		["Visible"] = true,
 	})
 
-	local list_shadow = ui_state["create_glow"](list_inside, 14, 1, 2.0)
+	local list_shadow = ui_state["create_glow"](list_inside, 18, 3, 2.0)
 	if list_shadow then
 		list_shadow["Color"] = menu["colors"]["shadow"]
 	end
@@ -1486,7 +1494,7 @@ do
 		local y = 24 + (found - 1) * 21
 
 		frame["Position"] = udim2_new(0, -5, 0, y)
-		tween(frame, { Transparency = 0 or 0.2, tween_position = udim2_new(0, 0, 0, y) }, circular, out, 0.15)
+		tween(frame, { Transparency = 0.7, tween_position = udim2_new(0, 0, 0, y) }, circular, out, 0.15)
 		tween(drawings["inside"], { Transparency = 0.7 }, circular, out, 0.15)
 		tween(drawings["text"], { Transparency = 0.9 }, circular, out, 0.15)
 		tween(drawings["value"], { Transparency = 0.7 }, circular, out, 0.15)
@@ -1702,7 +1710,7 @@ do
 				["ZIndex"] = 2,
 			})
 
-			local keybind_shadow = ui_state["create_glow"](keybind_inside, 14, 1, 2.0)
+			local keybind_shadow = ui_state["create_glow"](keybind_inside, 18, 1, 2.0)
 			if keybind_shadow then
 				keybind_shadow["Color"] = menu["colors"]["shadow"]
 			end
@@ -1774,7 +1782,7 @@ do
 				["Position"] = udim2_new(0, 23, 0, offset),
 			})
 
-			local keybind_shadow = ui_state["create_glow"](keybind_inside, 14, 1, 2.0)
+			local keybind_shadow = ui_state["create_glow"](keybind_inside, 18, 1, 2.0)
 			if keybind_shadow then
 				keybind_shadow["Color"] = menu["colors"]["shadow"]
 			end
@@ -1816,7 +1824,7 @@ do
 				["Visible"] = true,
 			})
 
-			local keybind_shadow = ui_state["create_glow"](keybind_inside, 14, 1, 2.0)
+			local keybind_shadow = ui_state["create_glow"](keybind_inside, 18, 1, 2.0)
 			if keybind_shadow then
 				keybind_shadow["Color"] = menu["colors"]["shadow"]
 			end
@@ -7208,6 +7216,15 @@ do
 					shadow["Color"] = color
 				end
 
+				local inside_obj = type(inside["object"]) == "table" and rawget(inside["object"], "__OBJECT")
+				local border_stroke = inside_obj and create_instance("UIStroke", {
+					["Color"] = colors["border"],
+					["Thickness"] = 1,
+					["Transparency"] = 1,
+					["ApplyStrokeMode"] = Enum["ApplyStrokeMode"]["Border"],
+					["Parent"] = inside_obj,
+				}) or nil
+
 				local x_size = 32 + text["TextBounds"]["X"]
 				local size = udim2_new(0, x_size, 0, 24)
 
@@ -7218,6 +7235,7 @@ do
 					["image"] = image,
 					["text"] = text,
 					["shadow"] = shadow,
+					["border_stroke"] = border_stroke,
 					["start"] = clock(),
 					["active"] = true,
 				}, notification)
@@ -7242,6 +7260,9 @@ do
 				tween(image, show_transparency, circular, out, 0.12)
 				tween(text, show_transparency, circular, out, 0.12)
 				tween(shadow, { Transparency = 0.16 }, circular, out, 0.12)
+				if border_stroke then
+					tween(border_stroke, { Transparency = 0.3 }, circular, out, 0.12)
+				end
 
 				notifications[#notifications + 1] = new_notification
 
@@ -7258,6 +7279,9 @@ do
 			tween(image, hide_transparency, circular, out, 0.12)
 			tween(text, hide_transparency, circular, out, 0.12)
 			tween(shadow, hide_transparency, circular, out, 0.12)
+			if self["border_stroke"] then
+				tween(self["border_stroke"], { Transparency = 1 }, circular, out, 0.12)
+			end
 			self["active"] = false
 
 			local notifications = menu["notifications"]
