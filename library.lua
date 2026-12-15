@@ -1401,18 +1401,6 @@ do
 
 	hud_frames["keybinds_position"] = list_frame
 
-	local list_shadow = drawing_proxy["new"]("Image", {
-		["Parent"] = list_frame,
-		["Data"] = shadow_image_data,
-		["Rounding"] = 7,
-		["Color"] = menu["colors"]["shadow"],
-		["Transparency"] = 0,
-		["Size"] = udim2_new(1, 6, 1, 4),
-		["ZIndex"] = 9,
-		["Visible"] = true,
-		["Position"] = udim2_new(0, -3, 0, -2),
-	})
-
 	local list_inside = drawing_proxy["new"]("Image", {
 		["Position"] = udim2_new(0, 1, 0, 1),
 		["Size"] = udim2_new(1, -2, 1, -2),
@@ -1424,6 +1412,11 @@ do
 		["ZIndex"] = 11,
 		["Visible"] = true,
 	})
+
+	local list_shadow = ui_state["create_glow"](list_inside, 14, 1, 2.0)
+	if list_shadow then
+		list_shadow["Color"] = menu["colors"]["shadow"]
+	end
 
 	local list_icon = drawing_proxy["new"]("Image", {
 		["Color"] = menu["colors"]["accent"],
@@ -1709,25 +1702,15 @@ do
 				["ZIndex"] = 2,
 			})
 
-			local keybind_shadow = drawing_proxy["new"]("Image", {
-				["Parent"] = keybind_frame,
-				["Data"] = shadow_image_data,
-				["Rounding"] = 7,
-				["Color"] = menu["colors"]["shadow"],
-				["Transparency"] = 0,
-				["Visible"] = true,
-				["Position"] = udim2_new(0, 0, 0, 0),
-				["ZIndex"] = 3,
-			})
+			local keybind_shadow = ui_state["create_glow"](keybind_inside, 14, 1, 2.0)
+			if keybind_shadow then
+				keybind_shadow["Color"] = menu["colors"]["shadow"]
+			end
 
 			local x_size = keybind_text["TextBounds"]["X"] + 26
 
 			keybind_frame["Size"] = udim2_new(0, x_size, 0, 18)
 			keybind_inside["Size"] = udim2_new(1, -2, 1, -2)
-
-			local shadow_size = floor(x_size / 11)
-			keybind_shadow["Size"] = udim2_new(1, shadow_size - 1, 1, 4)
-			keybind_shadow["Position"] = udim2_new(0, -shadow_size / 2, 0, -2)
 
 			list_drawings[keybind] = {
 				["frame"] = keybind_frame,
@@ -1791,16 +1774,10 @@ do
 				["Position"] = udim2_new(0, 23, 0, offset),
 			})
 
-			local keybind_shadow = drawing_proxy["new"]("Image", {
-				["Parent"] = keybind_frame,
-				["Data"] = shadow_image_data,
-				["Rounding"] = 7,
-				["Color"] = menu["colors"]["shadow"],
-				["Transparency"] = 0,
-				["Visible"] = true,
-				["Position"] = udim2_new(0, 0, 0, 0),
-				["ZIndex"] = 3,
-			})
+			local keybind_shadow = ui_state["create_glow"](keybind_inside, 14, 1, 2.0)
+			if keybind_shadow then
+				keybind_shadow["Color"] = menu["colors"]["shadow"]
+			end
 
 			local text_bounds = value_text["TextBounds"]["X"]
 			local x_size = text_bounds + keybind_text["TextBounds"]["X"] + 18
@@ -1808,10 +1785,6 @@ do
 			keybind_text["Position"] = udim2_new(0, text_bounds + 13, 0, offset)
 			keybind_frame["Size"] = udim2_new(0, x_size, 0, 18)
 			keybind_inside["Size"] = udim2_new(1, -2, 1, -2)
-
-			local shadow_size = floor(x_size / 11)
-			keybind_shadow["Size"] = udim2_new(1, shadow_size - 1, 1, 4)
-			keybind_shadow["Position"] = udim2_new(0, -shadow_size / 2, 0, -2)
 
 			list_drawings[keybind] = {
 				["frame"] = keybind_frame,
@@ -1843,16 +1816,10 @@ do
 				["Visible"] = true,
 			})
 
-			local keybind_shadow = drawing_proxy["new"]("Image", {
-				["Parent"] = keybind_frame,
-				["Data"] = shadow_image_data,
-				["Rounding"] = 7,
-				["Color"] = menu["colors"]["shadow"],
-				["Transparency"] = 0,
-				["Visible"] = true,
-				["Position"] = udim2_new(0, 0, 0, 0),
-				["ZIndex"] = 3,
-			})
+			local keybind_shadow = ui_state["create_glow"](keybind_inside, 14, 1, 2.0)
+			if keybind_shadow then
+				keybind_shadow["Color"] = menu["colors"]["shadow"]
+			end
 
 			local value_image = drawing_proxy["new"]("Image", {
 				["Color"] = menu["colors"]["accent"],
@@ -1881,10 +1848,6 @@ do
 
 			keybind_frame["Size"] = UDim2.new(0, x_size, 0, 18)
 			keybind_inside["Size"] = udim2_new(1, -2, 1, -2)
-
-			local shadow_size = floor(x_size / 11)
-			keybind_shadow["Size"] = udim2_new(1, shadow_size - 1, 1, 4)
-			keybind_shadow["Position"] = udim2_new(0, -shadow_size / 2, 0, -2)
 
 			list_drawings[keybind] = {
 				["frame"] = keybind_frame,
@@ -1932,10 +1895,6 @@ do
 
 		drawings["frame"]["Size"] = udim2_new(0, x_size, 0, 18)
 		drawings["inside"]["Size"] = udim2_new(1, -2, 1, -2)
-
-		local shadow_size = floor(x_size / 11)
-		drawings["shadow"]["Size"] = udim2_new(1, shadow_size - 1, 1, 4)
-		drawings["shadow"]["Position"] = udim2_new(0, -shadow_size / 2, 0, -2)
 	end)
 
 	create_connection(on_keybind_change, function(keybind, element, activated)
@@ -7244,25 +7203,15 @@ do
 					["Transparency"] = 0,
 					["Visible"] = true,
 				})
-				local shadow = drawing_proxy["new"]("Image", {
-					["Parent"] = inside,
-					["Data"] = shadow_image_data,
-					["Rounding"] = 8,
-					["Color"] = color,
-					["Transparency"] = 0,
-					["ZIndex"] = 1100,
-					["Visible"] = true,
-					["Position"] = udim2_new(0, 0, 0, 0),
-				})
+				local shadow = ui_state["create_glow"](inside, 16, 1, 2.2)
+				if shadow then
+					shadow["Color"] = color
+				end
 
 				local x_size = 32 + text["TextBounds"]["X"]
 				local size = udim2_new(0, x_size, 0, 24)
 
 				inside["Size"] = size
-
-				local shadow_size = floor(x_size / 13)
-				shadow["Size"] = size + udim2_new(0, shadow_size, 0, 6)
-				shadow["Position"] = udim2_new(0, -shadow_size / 2, 0, -3)
 
 				local new_notification = setmetatable({
 					["inside"] = inside,
