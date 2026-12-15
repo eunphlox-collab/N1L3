@@ -1628,8 +1628,13 @@ do
 		end)
 	end
 
-	function menu:load_theme(theme)
-		if theme then
+	function menu:load_theme(theme, silent)
+		if theme and theme ~= "" then
+			if not theme_section then
+				menu["theme"] = theme
+				return
+			end
+
 			local path = file_path .. "/themes/" .. theme .. ".th"
 			if isfile(path) then
 				local s, data = pcall(function()
@@ -1650,16 +1655,38 @@ do
 						end
 					end
 
-					menu["new_notification"]("loaded theme " .. theme, 1)
 					menu["did_action"] = true
 					menu["theme"] = theme
-					menu["saved"] = true
+					if not silent then
+						menu["new_notification"]("loaded theme " .. theme, 1)
+						writefile(
+							file_path .. "/data.dat",
+							http_service:JSONEncode({
+								["notifications"] = do_notifications,
+								["favorites"] = menu["favorites"],
+								["theme"] = menu["theme"],
+								["hide_on_load"] = menu["hide_on_load"],
+								["ui_blur"] = menu["ui_blur"],
+								["autoload"] = menu["autoload"],
+							})
+						)
+					end
 				else
 					menu["new_notification"]("failed to load theme " .. theme, 3)
 				end
 			else
 				menu["theme"] = ""
-				menu["saved"] = true
+				writefile(
+					file_path .. "/data.dat",
+					http_service:JSONEncode({
+						["notifications"] = do_notifications,
+						["favorites"] = menu["favorites"],
+						["theme"] = menu["theme"],
+						["hide_on_load"] = menu["hide_on_load"],
+						["ui_blur"] = menu["ui_blur"],
+						["autoload"] = menu["autoload"],
+					})
+				)
 			end
 		end
 	end
@@ -8343,49 +8370,44 @@ do
 			)
 		end
 
-		-- >> ( fake theme )
+		-- >> ( theme tab )
 
-		do
-			theme_section = setmetatable({
-				["total_y_size"] = 10,
-				["elements"] = {},
-			}, section)
+		create_click_connection(frame, themes_image, function()
+			local theme_tab = menu_references["theme_tab"]
+			if theme_tab and actives["tab"] ~= theme_tab then
+				set_active_tab(theme_tab)
+			end
+		end)
 
-			theme_section["border"] = drawing_proxy["new"]("Image", {
-				["Parent"] = themes_image,
-				["Position"] = udim2_new(1, 5, 0, -5),
-				["Size"] = udim2_new(0, 170, 0, 10),
-				["Color"] = menu["colors"]["border"],
-				["Transparency"] = 1,
-				["Rounding"] = 4,
-				["Data"] = pixel_image_data,
-				["ZIndex"] = 500,
-				["Visible"] = false,
-			})
-			theme_section["inside"] = drawing_proxy["new"]("Image", {
-				["Parent"] = theme_section["border"],
-				["Position"] = udim2_new(0, 1, 0, 1),
-				["Size"] = udim2_new(1, -2, 1, -2),
-				["Color"] = menu["colors"]["background"],
-				["Transparency"] = 1,
-				["Rounding"] = 4,
-				["Data"] = pixel_image_data,
-				["ZIndex"] = 501,
-				["Visible"] = true,
-			})
-			theme_section["holder"] = drawing_proxy["new"]("Square", {
-				["Parent"] = theme_section["inside"],
-				["Position"] = udim2_new(0, 10, 0, 10),
-				["Size"] = udim2_new(1, -20, 1, -20),
-				["Transparency"] = 0,
-				["Filled"] = true,
-				["ZIndex"] = 502,
-				["Visible"] = true,
-			})
+		create_hover_connection(frame, themes_image, function()
+			tween(themes_image, { Color = menu["colors"]["highlighted"] }, circular, out, 0.15)
+		end, function()
+			tween(themes_image, { Color = menu["colors"]["image"] }, circular, out, 0.15)
+		end)
 
-			menu["settings"][{ ["name"] = "theming" }] = theme_section
+		function menu:setup_themes(section_name)
+			local theme_tab, theme_list, theme_editor = nil, nil, nil
+			if type(section_name) == "string" then
+				local group_obj = menu["groups"][section_name] or menu.create_group(section_name)
+				theme_tab = group_obj:create_tab("theme")
+				theme_list = group_obj:create_panel_section("theme", "theme list", 1, false, false)
+				theme_section = group_obj:create_section("theme", "theme colors", 2)
+				theme_editor = group_obj:create_section("theme", "theme editor", 2)
+			else
+				theme_tab = section_name:create_tab("theme")
+				theme_list = section_name:create_panel_section("theme", "theme list", 1, false, false)
+				theme_section = section_name:create_section("theme", "theme colors", 2)
+				theme_editor = section_name:create_section("theme", "theme editor", 2)
+			end
 
-			-- >> ( settings )
+			menu_references["theme_tab"] = theme_tab
+			menu_references["theme_list"] = theme_list
+
+			local theme_icon = base64_decode(
+				"iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADdYAAA3WAZBveZwAAAAYdEVYdFNvZnR3YXJlAFBhaW50Lk5FVCA1LjEuMvu8A7YAAAC2ZVhJZklJKgAIAAAABQAaAQUAAQAAAEoAAAAbAQUAAQAAAFIAAAAoAQMAAQAAAAIAAAAxAQIAEAAAAFoAAABphwQAAQAAAGoAAAAAAAAAiF8BAOgDAACIXwEA6AMAAFBhaW50Lk5FVCA1LjEuMgADAACQBwAEAAAAMDIzMAGgAwABAAAAAQAAAAWgBAABAAAAlAAAAAAAAAACAAEAAgAEAAAAUjk4AAIABwAEAAAAMDEwMAAAAAC1cWHl18YwawAAAH5JREFUKFOFkAsOgCAMQwE5lIfx/qeA4Do7ZCL6ErOWtHwMb7TWinyN1pE4Owxul5uJnAp2ljGFo0B5F1Zhw0p6JVxDfIZegQymtroRTK9wj0bYjl5QtTCGPkqHLGcXpFRQGtYqwhDuDU9YKhYGaQwjAGix0S7W/z0UAO0PIZyip02b2JexIAAAAABJRU5ErkJggg=="
+			)
+
+			-- >>> ( theme colors )
 
 			create_connection(
 				theme_section:create_element({
@@ -8428,7 +8450,7 @@ do
 					["colorpicker"] = {
 						["default_color"] = menu["colors"]["error"],
 						["default_transparency"] = 0,
-						["transparency_flag"] = "e!rror_transparency",
+						["transparency_flag"] = "!error_transparency",
 						["color_flag"] = "!error_color",
 					},
 				})["on_color_change"],
@@ -8659,10 +8681,14 @@ do
 				function(color)
 					menu["colors"]["shadow"] = color
 
-					list_shadow["Color"] = color
+					if list_shadow then
+						list_shadow["Color"] = color
+					end
 
 					for _, drawing in list_drawings do
-						drawing["shadow"]["Color"] = color
+						if drawing["shadow"] then
+							drawing["shadow"]["Color"] = color
+						end
 					end
 				end
 			)
@@ -8709,7 +8735,6 @@ do
 									local textbox_text = drawings["textbox_text"]
 									local keybind_text = drawings["keybind_text"]
 									local slider_text = drawings["slider_text"]
-
 									local text2 = drawings["text2"]
 
 									if text then
@@ -8983,19 +9008,9 @@ do
 					search_inside["Color"] = color
 					search_out["Color"] = color
 					keybind_inside["Color"] = color
-					search_inside["Color"] = color
 					colorpicker_inside["Color"] = color
-					right_side["Color"] = color
-					right_side_cover["Color"] = color
-					right_side_divider["Color"] = color
-					search_inside["Color"] = color
-					search_out["Color"] = color
 					dropdown_inside["Color"] = color
-					context_inside["Color"] = color
-					keybind_inside["Color"] = color
-					search_inside["Color"] = color
 					list_inside["Color"] = color
-					search_out["Color"] = color
 					drag_frame["Color"] = color
 
 					for _, drawings in list_drawings do
@@ -9124,113 +9139,201 @@ do
 				end
 			)
 
-			theme_section:create_element({
-				["name"] = "themes",
-				["section"] = 2,
-			}, {
-				["dropdown"] = {
-					["options"] = menu["get_theme_list"](),
-					["flag"] = "!themes",
-					["default"] = menu["theme"] and { menu["theme"] } or nil,
-				},
-			})
+			-- >>> ( theme editor )
 
-			create_connection(
-				theme_section:create_element({
-					["name"] = "refresh themes",
-					["section"] = 2,
-				}, {
-					["button"] = {
-						["fake"] = true,
-					},
-				})["on_clicked"],
-				function()
-					local elements = theme_section["elements"]
-
-					for i = 1, #elements do
-						local element = elements[i]
-						if element["dropdown_flag"] then
-							element:set_options(menu["get_theme_list"]())
-							break
-						end
-					end
-				end
-			)
-
-			create_connection(
-				theme_section:create_element({
-					["name"] = "load theme",
-					["section"] = 2,
-				}, {
-					["button"] = {
-						["fake"] = true,
-					},
-				})["on_clicked"],
-				function()
-					menu:load_theme(flags["!themes"][1])
-				end
-			)
-
-			theme_section:create_element({
-				["name"] = "name",
-				["section"] = 2,
+			local theme_name = theme_editor:create_element({
+				["name"] = "theme name",
 			}, {
 				["textbox"] = {
-					["flag"] = "!name",
+					["flag"] = "!theme_name",
 				},
 			})
 
-			create_connection(
-				theme_section:create_element({
-					["name"] = "save theme",
-					["section"] = 2,
-				}, {
-					["button"] = {},
-				})["on_clicked"],
-				function()
-					local file = file_path .. "/themes/" .. raw_flags["!name"] .. ".th"
-					local data = {}
+			local create_theme = theme_editor:create_element({
+				["name"] = "save theme",
+			}, {
+				["button"] = {
+					["fake"] = true,
+				},
+			})
 
-					local elements = theme_section["elements"]
+			local delete_theme = theme_editor:create_element({
+				["name"] = "delete theme",
+			}, {
+				["button"] = {
+					["confirmation"] = true,
+					["fake"] = true,
+				},
+			})
 
-					for i = 1, #elements do
-						local element = elements[i]
-						local flag = element["color_flag"]
-						if flag then
-							local color = raw_flags[flag]
-							data[flag] = { floor(color["R"] * 255), floor(color["G"] * 255), floor(color["B"] * 255) }
-						end
+			local update_theme = theme_editor:create_element({
+				["name"] = "update theme",
+			}, {
+				["button"] = {
+					["confirmation"] = true,
+					["fake"] = true,
+				},
+			})
+
+			local load_theme_btn = theme_editor:create_element({
+				["name"] = "load theme",
+			}, {
+				["button"] = {
+					["confirmation"] = true,
+					["fake"] = true,
+				},
+			})
+
+			local refresh_theme_list = theme_editor:create_element({
+				["name"] = "refresh theme list",
+			}, {
+				["button"] = {
+					["fake"] = true,
+				},
+			})
+
+			local function save_theme_file(name)
+				local file = file_path .. "/themes/" .. name .. ".th"
+				local data = {}
+				local elements = theme_section["elements"]
+
+				for i = 1, #elements do
+					local element = elements[i]
+					local flag = element["color_flag"]
+					if flag then
+						local color = raw_flags[flag]
+						data[flag] = { floor(color["R"] * 255), floor(color["G"] * 255), floor(color["B"] * 255) }
 					end
+				end
 
-					writefile(file, http_service:JSONEncode(data))
+				writefile(file, http_service:JSONEncode(data))
+			end
 
-					menu["new_notification"]("successfully saved theme " .. raw_flags["!name"], 1)
+			create_connection(theme_list["on_selection_change"], function(selected)
+				if not selected then
+					theme_name:set_visible(true, nil, true)
+					create_theme:set_visible(true, nil, true)
+					refresh_theme_list:set_visible(true, nil, true)
+					load_theme_btn:set_visible(false, nil, true)
+					update_theme:set_visible(false, nil, true)
+					delete_theme:set_visible(false, nil, true)
+					theme_editor:recalculate_size()
+				else
+					theme_name:set_visible(false, nil, true)
+					create_theme:set_visible(false, nil, true)
+					refresh_theme_list:set_visible(false, nil, true)
+					load_theme_btn:set_visible(true, nil, true)
+					update_theme:set_visible(true, nil, true)
+					delete_theme:set_visible(true, nil, true)
+					theme_editor:recalculate_size()
+				end
+			end)
 
-					local elements = theme_section["elements"]
+			create_connection(create_theme["on_clicked"], function()
+				local selected_theme = raw_flags["!theme_name"]
+				if
+					selected_theme
+					and tostring(selected_theme)
+					and #selected_theme > 0
+					and not string["find"](selected_theme, "%/")
+					and not string["find"](selected_theme, "%.")
+				then
+					save_theme_file(selected_theme)
 
-					for i = 1, #elements do
-						local element = elements[i]
-						if element["dropdown_flag"] then
-							element:set_options(menu["get_theme_list"]())
+					local exists = false
+					for _, el in theme_list["elements"] do
+						if el["name"] == selected_theme then
+							exists = true
 							break
 						end
 					end
-				end
-			)
+					if not exists then
+						theme_list:add_item({
+							["text"] = selected_theme,
+							["icons"] = { theme_icon },
+						})
+					end
 
-			create_click_connection(frame, themes_image, function()
-				if actives["settings"] == theme_section then
-					close_settings(theme_section)
-				else
-					open_settings(theme_section)
+					menu["new_notification"]("successfully saved theme " .. selected_theme, 1)
 				end
 			end)
 
-			create_hover_connection(frame, themes_image, function()
-				tween(themes_image, { Color = menu["colors"]["highlighted"] }, circular, out, 0.15)
-			end, function()
-				tween(themes_image, { Color = menu["colors"]["image"] }, circular, out, 0.15)
+			create_connection(refresh_theme_list["on_clicked"], function()
+				local elements = theme_list["elements"]
+				for _, element in elements do
+					theme_list:remove_item(element["name"], true)
+					elements[_] = nil
+				end
+				theme_list["total_y_size"] = 30
+
+				local themes = menu["get_theme_list"]()
+				for i = 1, #themes do
+					theme_list:add_item({
+						["text"] = themes[i],
+						["icons"] = { theme_icon },
+					})
+				end
 			end)
+
+			create_connection(delete_theme["on_clicked"], function()
+				local selected_theme = theme_list["selected"] and theme_list["selected"]["name"]
+				if selected_theme and tostring(selected_theme) and #selected_theme > 0 then
+					theme_list:remove_item(selected_theme)
+					local path = file_path .. "/themes/" .. selected_theme .. ".th"
+					if isfile(path) then
+						delfile(path)
+					end
+					if menu["theme"] == selected_theme then
+						menu["theme"] = ""
+						writefile(
+							file_path .. "/data.dat",
+							http_service:JSONEncode({
+								["notifications"] = do_notifications,
+								["favorites"] = menu["favorites"],
+								["theme"] = menu["theme"],
+								["hide_on_load"] = menu["hide_on_load"],
+								["ui_blur"] = menu["ui_blur"],
+								["autoload"] = menu["autoload"],
+							})
+						)
+					end
+					menu["new_notification"]("successfully deleted theme " .. selected_theme, 1)
+				end
+			end)
+
+			create_connection(update_theme["on_clicked"], function()
+				local selected_theme = theme_list["selected"] and theme_list["selected"]["name"]
+				if selected_theme and tostring(selected_theme) and #selected_theme > 0 then
+					save_theme_file(selected_theme)
+					menu["new_notification"]("successfully updated theme " .. selected_theme, 1)
+				end
+			end)
+
+			create_connection(load_theme_btn["on_clicked"], function()
+				local selected_theme = theme_list["selected"] and theme_list["selected"]["name"]
+				if selected_theme and tostring(selected_theme) and #selected_theme > 0 then
+					menu:load_theme(selected_theme)
+				end
+			end)
+
+			for _, theme in menu.get_theme_list() do
+				theme_list:add_item({
+					["text"] = theme,
+					["icons"] = { theme_icon },
+				})
+			end
+
+			load_theme_btn:set_visible(false, nil, true)
+			update_theme:set_visible(false, nil, true)
+			delete_theme:set_visible(false, nil, true)
+			theme_editor:recalculate_size()
+
+			if menu["theme"] and menu["theme"] ~= "" then
+				menu:load_theme(menu["theme"], true)
+				if menu["theme"] ~= "" then
+					menu["new_notification"]("loaded theme " .. menu["theme"], 1)
+				end
+			end
 		end
 
 		-- >> ( buttons )
