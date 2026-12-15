@@ -1057,6 +1057,82 @@ do
 		["Visible"] = false,
 	})
 
+	do
+		local inside_obj = type(inside["object"]) == "table" and rawget(inside["object"], "__OBJECT")
+		if inside_obj then
+			local s = menu["ui_scale"] or 1
+			local blur_px = floor(55 * s + 0.5)
+			local spread_px = floor(6 * s + 0.5)
+			local mul = 1.4
+
+			local corner_clip = create_instance("Frame", {
+				["Position"] = udim2_new(0, 0, 0, 0),
+				["Size"] = udim2_new(0, floor(100 * s + 0.5), 0, floor(180 * s + 0.5)),
+				["BackgroundTransparency"] = 1,
+				["BorderSizePixel"] = 0,
+				["ClipsDescendants"] = true,
+				["ZIndex"] = inside_obj["ZIndex"],
+				["Parent"] = inside_obj,
+			})
+
+			local corner_dot = create_instance("Frame", {
+				["Position"] = udim2_new(0, -floor(18 * s + 0.5), 0, -floor(18 * s + 0.5)),
+				["Size"] = udim2_new(0, floor(20 * s + 0.5), 0, floor(20 * s + 0.5)),
+				["BackgroundColor3"] = menu["colors"]["accent"],
+				["BackgroundTransparency"] = 0,
+				["BorderSizePixel"] = 0,
+				["ZIndex"] = inside_obj["ZIndex"],
+				["Parent"] = corner_clip,
+			})
+			create_instance("UICorner", {
+				["CornerRadius"] = UDim.new(1, 0),
+				["Parent"] = corner_dot,
+			})
+
+			local shadow = create_instance("UIShadow", {
+				["Color"] = menu["colors"]["accent"],
+				["Spread"] = udim2_new(0, spread_px, 0, spread_px),
+				["Offset"] = udim2_new(0, 0, 0, 0),
+				["Transparency"] = 1,
+				["Enabled"] = false,
+				["Parent"] = corner_dot,
+			})
+			pcall(function()
+				local br_type = typeof(shadow["BlurRadius"])
+				if br_type == "UDim" then
+					shadow["BlurRadius"] = UDim.new(0, blur_px)
+				elseif br_type == "UDim2" then
+					shadow["BlurRadius"] = udim2_new(0, blur_px, 0, blur_px)
+				else
+					shadow["BlurRadius"] = blur_px
+				end
+			end)
+
+			local state = {
+				["Transparency"] = 0,
+				["Color"] = menu["colors"]["accent"],
+			}
+			ui_state["corner_glow"] = setmetatable({}, {
+				__index = function(_, k)
+					return state[k]
+				end,
+				__newindex = function(_, k, v)
+					state[k] = v
+					if k == "Transparency" then
+						local on = v > 0.001
+						shadow["Enabled"] = on
+						if on then
+							shadow["Transparency"] = 1 - clamp(v * mul, 0, 1)
+						end
+					elseif k == "Color" then
+						shadow["Color"] = v
+						corner_dot["BackgroundColor3"] = v
+					end
+				end,
+			})
+		end
+	end
+
 	local logo = drawing_proxy["new"]("Image", {
 		["Color"] = menu["colors"]["accent"],
 		["Data"] = readfile(file_path .. "/assets/logo.png"),
@@ -4419,6 +4495,15 @@ do
 		tween(frame, transparency, exponential, out, 0.18)
 		tween(ui_state["frame_glow"], menu_open and { Transparency = 0.28 } or hide_transparency, exponential, out, 0.18)
 		tween(inside, transparency, exponential, out, 0.18)
+		if ui_state["corner_glow"] then
+			tween(
+				ui_state["corner_glow"],
+				menu_open and { Transparency = 0.25 } or hide_transparency,
+				exponential,
+				out,
+				0.18
+			)
+		end
 		tween(logo, transparency, exponential, out, 0.18)
 		tween(juju_text, transparency, exponential, out, 0.18)
 		tween(build_text, transparency, exponential, out, 0.18)
@@ -7276,6 +7361,9 @@ do
 			drag_logo["Color"] = color
 			ui_state["frame_glow"]["Color"] = color
 			ui_state["drag_glow"]["Color"] = color
+			if ui_state["corner_glow"] then
+				ui_state["corner_glow"]["Color"] = color
+			end
 			for name, group in menu["groups"] do
 				group["text"]["Color"] = color
 				group["line"]["Color"] = color
