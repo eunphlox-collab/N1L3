@@ -341,6 +341,7 @@ local menu = {
 		["juju"] = color3_fromrgb(154, 213, 222),
 		["build"] = color3_fromrgb(154, 213, 222),
 		["cursor"] = color3_fromrgb(154, 213, 222),
+		["ui_background_top"] = color3_fromrgb(0, 0, 0),
 		["ui_background"] = color3_fromrgb(154, 213, 222),
 	},
 	settings = {},
@@ -955,21 +956,19 @@ do
 		["Parent"] = ui_state["bg_frame"],
 	}))
 
-	ui_state["update_bg_color"] = function(color)
+	ui_state["update_bg_color"] = function()
 		if ui_state["bg_gradient"] then
-			local black = color3_fromrgb(0, 0, 0)
+			local top = menu["colors"]["ui_background_top"]
+			local bottom = menu["colors"]["ui_background"]
 			ui_state["bg_gradient"]["Color"] = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, black),
-				ColorSequenceKeypoint.new(0.7, black),
-				ColorSequenceKeypoint.new(0.775, color3_lerp(black, color, 0.06)),
-				ColorSequenceKeypoint.new(0.85, color3_lerp(black, color, 0.25)),
-				ColorSequenceKeypoint.new(0.925, color3_lerp(black, color, 0.56)),
-				ColorSequenceKeypoint.new(1, color),
+				ColorSequenceKeypoint.new(0, top),
+				ColorSequenceKeypoint.new(0.7, top),
+				ColorSequenceKeypoint.new(1, bottom),
 			})
 		end
 	end
 
-	ui_state["update_bg_color"](menu["colors"]["ui_background"])
+	ui_state["update_bg_color"]()
 
 	ui_state["save_data"] = function()
 		writefile(
@@ -4691,7 +4690,7 @@ do
 
 			if menu["ui_background"] then
 				ui_state["bg_frame"]["Visible"] = true
-				tween(ui_state["bg_frame"], { BackgroundTransparency = 0.45 }, exponential, out, 0.18)
+				tween(ui_state["bg_frame"], { BackgroundTransparency = 0.25 }, exponential, out, 0.18)
 			else
 				ui_state["bg_frame"]["BackgroundTransparency"] = 1
 				ui_state["bg_frame"]["Visible"] = false
@@ -9218,27 +9217,22 @@ do
 				end
 			end)
 
-			create_connection(menu_references["ui_background"]["on_toggle_change"], function(bool)
-				menu["ui_background"] = bool
-				ui_state["save_data"]()
-
-				if menu_open then
-					if bool then
-						ui_state["bg_frame"]["Visible"] = true
-						tween(ui_state["bg_frame"], { BackgroundTransparency = 0.45 }, exponential, out, 0.18)
-					else
-						tween(ui_state["bg_frame"], { BackgroundTransparency = 1 }, exponential, out, 0.18)
-						delay(0.18, function()
-							if not menu["ui_background"] or not menu_open then
-								ui_state["bg_frame"]["Visible"] = false
-							end
-						end)
-					end
-				else
-					ui_state["bg_frame"]["BackgroundTransparency"] = 1
-					ui_state["bg_frame"]["Visible"] = false
+			create_connection(
+				theme_section:create_element({
+					["name"] = "ui background top color",
+				}, {
+					["colorpicker"] = {
+						["default_color"] = menu["colors"]["ui_background_top"],
+						["default_transparency"] = 0,
+						["transparency_flag"] = "!ui_background_top_transparency",
+						["color_flag"] = "!ui_background_top_color",
+					},
+				})["on_color_change"],
+				function(color)
+					menu["colors"]["ui_background_top"] = color
+					ui_state["update_bg_color"]()
 				end
-			end)
+			)
 
 			create_connection(
 				theme_section:create_element({
@@ -9253,7 +9247,7 @@ do
 				})["on_color_change"],
 				function(color)
 					menu["colors"]["ui_background"] = color
-					ui_state["update_bg_color"](color)
+					ui_state["update_bg_color"]()
 				end
 			)
 
