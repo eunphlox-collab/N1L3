@@ -340,6 +340,7 @@ local menu = {
 		["logo"] = color3_fromrgb(154, 213, 222),
 		["juju"] = color3_fromrgb(154, 213, 222),
 		["build"] = color3_fromrgb(154, 213, 222),
+		["cursor"] = color3_fromrgb(154, 213, 222),
 		["ui_background"] = color3_fromrgb(154, 213, 222),
 	},
 	settings = {},
@@ -951,23 +952,24 @@ do
 
 	ui_state["bg_gradient"] = cloneref(create_instance("UIGradient", {
 		["Rotation"] = 90,
-		["Color"] = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, color3_fromrgb(0, 0, 0)),
-			ColorSequenceKeypoint.new(0.7, color3_fromrgb(0, 0, 0)),
-			ColorSequenceKeypoint.new(1, menu["colors"]["ui_background"]),
-		}),
 		["Parent"] = ui_state["bg_frame"],
 	}))
 
 	ui_state["update_bg_color"] = function(color)
 		if ui_state["bg_gradient"] then
+			local black = color3_fromrgb(0, 0, 0)
 			ui_state["bg_gradient"]["Color"] = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, color3_fromrgb(0, 0, 0)),
-				ColorSequenceKeypoint.new(0.7, color3_fromrgb(0, 0, 0)),
+				ColorSequenceKeypoint.new(0, black),
+				ColorSequenceKeypoint.new(0.7, black),
+				ColorSequenceKeypoint.new(0.775, color3_lerp(black, color, 0.06)),
+				ColorSequenceKeypoint.new(0.85, color3_lerp(black, color, 0.25)),
+				ColorSequenceKeypoint.new(0.925, color3_lerp(black, color, 0.56)),
 				ColorSequenceKeypoint.new(1, color),
 			})
 		end
 	end
+
+	ui_state["update_bg_color"](menu["colors"]["ui_background"])
 
 	ui_state["save_data"] = function()
 		writefile(
@@ -1783,7 +1785,7 @@ do
 				["Transparency"] = 0,
 				["Visible"] = true,
 				["Parent"] = keybind_inside,
-				["Position"] = udim2_new(0, 3, 0, 3),
+				["Position"] = udim2_new(0, 3, 0, 4),
 				["ZIndex"] = 2,
 			})
 
@@ -1925,7 +1927,7 @@ do
 				["Transparency"] = 0,
 				["Visible"] = true,
 				["Parent"] = keybind_inside,
-				["Position"] = UDim2.new(0, 3, 0, 3),
+				["Position"] = UDim2.new(0, 3, 0, 4),
 				["ZIndex"] = 2,
 			})
 
