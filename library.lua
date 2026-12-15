@@ -1390,7 +1390,7 @@ do
 
 	local drag_frame = drawing_proxy["new"]("Image", {
 		["Position"] = menu_position,
-		["Size"] = udim2_new(0, 575, 0, 450),
+		["Size"] = udim2_new(0, menu["width"], 0, menu["height"]),
 		["Color"] = menu["colors"]["background"],
 		["Rounding"] = 4,
 		["Data"] = pixel_image_data,
@@ -4875,7 +4875,7 @@ do
 		tween(right_side_cover, show_transparency, circular, out, 0.15)
 
 		if actives["old_tab"] then
-			tween(actives["old_tab"]["frame"], { ["tween_position"] = udim2_new(0, 10, 0, 64) }, circular, out, 0.15)
+			tween(actives["old_tab"]["frame"], { ["tween_position"] = udim2_new(0, 10, 0, 62) }, circular, out, 0.15)
 			tween(
 				actives["old_tab"]["text"],
 				{ ["Color"] = menu["colors"]["inactive_text"], ["tween_position"] = actives["old_tab"]["position"] },
@@ -7483,7 +7483,8 @@ do
 			local h = math["max"](24, self["total_y_size"] + 3)
 			self["auto_h"] = h
 			self["border"]["Size"] = udim2_new(0.5, -5, 0, h)
-			(self["subtab"] or self["tab"]):update_scroll(self["side"])
+			local target = self["subtab"] or self["tab"]
+			target:update_scroll(self["side"])
 		end
 
 		return new_element
@@ -7510,7 +7511,8 @@ do
 			local h = math["max"](24, total_size + 3)
 			self["auto_h"] = h
 			self["border"]["Size"] = udim2_new(0.5, -5, 0, h)
-			self["tab"]:update_scroll(self["side"])
+			local target = self["subtab"] or self["tab"]
+			target:update_scroll(self["side"])
 		end
 	end
 
