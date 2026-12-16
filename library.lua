@@ -1049,6 +1049,83 @@ do
 		cursor["object"]["__OBJECT"]["Parent"] = ui_state["cursor_gui"]
 	end
 
+	ui_state["create_dropdown_arrow"] = function(parent_proxy)
+		local parent_obj = type(parent_proxy["object"]) == "table" and rawget(parent_proxy["object"], "__OBJECT")
+		if not parent_obj then
+			return drawing_proxy["new"]("Image", {
+				["Color"] = menu["colors"]["accent"],
+				["Data"] = arrow_image_data,
+				["Size"] = udim2_new(0, 8, 0, 8),
+				["Position"] = udim2_new(1, -11, 0.5, -4),
+				["Transparency"] = 1,
+				["Visible"] = true,
+				["ZIndex"] = parent_proxy["ZIndex"] + 1,
+				["Parent"] = parent_proxy,
+			})
+		end
+
+		local s = menu["ui_scale"] or 1
+		local w = floor(7 * s + 0.5)
+		local h = floor(4 * s + 0.5)
+		local holder = create_instance("Frame", {
+			["AnchorPoint"] = vector2_new(1, 0.5),
+			["Position"] = udim2_new(1, -floor(5 * s + 0.5), 0.5, 0),
+			["Size"] = udim2_new(0, w, 0, h),
+			["BackgroundTransparency"] = 1,
+			["BorderSizePixel"] = 0,
+			["ZIndex"] = parent_obj["ZIndex"] + 1,
+			["Parent"] = parent_obj,
+		})
+
+		local rows = {}
+		local row_h = math["max"](1, floor(1 * s + 0.5))
+		for i = 0, 3 do
+			local rw = math["max"](1, floor((7 - i * 2) * s + 0.5))
+			rows[i + 1] = create_instance("Frame", {
+				["AnchorPoint"] = vector2_new(0.5, 0),
+				["Position"] = udim2_new(0.5, 0, 0, floor(i * s + 0.5)),
+				["Size"] = udim2_new(0, rw, 0, row_h),
+				["BackgroundColor3"] = menu["colors"]["accent"],
+				["BackgroundTransparency"] = 0,
+				["BorderSizePixel"] = 0,
+				["ZIndex"] = parent_obj["ZIndex"] + 1,
+				["Parent"] = holder,
+			})
+		end
+
+		local state = {
+			["Color"] = menu["colors"]["accent"],
+			["Transparency"] = 1,
+		}
+
+		return setmetatable({}, {
+			__index = function(_, k)
+				if k == "Destroy" then
+					return function()
+						if holder then
+							holder:Destroy()
+						end
+					end
+				end
+				return state[k]
+			end,
+			__newindex = function(_, k, v)
+				state[k] = v
+				if k == "Color" then
+					for i = 1, #rows do
+						rows[i]["BackgroundColor3"] = v
+					end
+				elseif k == "Transparency" then
+					local bt = 1 - clamp(v, 0, 1)
+					holder["Visible"] = v > 0.001
+					for i = 1, #rows do
+						rows[i]["BackgroundTransparency"] = bt
+					end
+				end
+			end,
+		})
+	end
+
 	local frame = drawing_proxy["new"]("Image", {
 		["Position"] = menu_position,
 		["Size"] = udim2_new(0, menu["width"], 0, menu["height"]),
@@ -2166,9 +2243,7 @@ do
 			for _, drawing in element["drawings"] do
 				tween(
 					drawing,
-					_ == "slider_fill" and half_transparency
-						or _ == "slider_line" and half_transparency
-						or _ == "checkmark" and (flags[element["toggle_flag"]] and half_transparency or hide_transparency)
+						_ == "checkmark" and (flags[element["toggle_flag"]] and half_transparency or hide_transparency)
 						or _ == "toggle_glow" and (raw_flags[element["toggle_flag"]] and { Transparency = 0.22 } or hide_transparency)
 						or _ == "slider_glow" and (raw_flags[element["slider_flag"]] > element["slider_min"] and { Transparency = 0.22 } or hide_transparency)
 						or _ == "colorpicker_transparency" and {
@@ -4835,9 +4910,7 @@ do
 							for _, drawing in element["drawings"] do
 								tween(
 									drawing,
-									_ == "slider_fill" and half_transparency
-										or _ == "slider_line" and half_transparency
-										or _ == "checkmark" and (flags[element["toggle_flag"]] and half_transparency or hide_transparency)
+										_ == "checkmark" and (flags[element["toggle_flag"]] and half_transparency or hide_transparency)
 										or _ == "toggle_glow" and (menu_open and raw_flags[element["toggle_flag"]] and { Transparency = 0.22 } or hide_transparency)
 										or _ == "slider_glow" and (menu_open and raw_flags[element["slider_flag"]] > element["slider_min"] and { Transparency = 0.22 } or hide_transparency)
 										or _ == "colorpicker_transparency" and (menu_open and {
@@ -6511,11 +6584,11 @@ do
 
 				local slider_border = drawing_proxy["new"]("Image", {
 					["Parent"] = frame,
-					["Position"] = udim2_new(0, 0, 0, 14),
-					["Size"] = udim2_new(1, 0, 0, 12),
+					["Position"] = udim2_new(0, 0, 0, 15),
+					["Size"] = udim2_new(1, 0, 0, 10),
 					["Color"] = menu["colors"]["border"],
 					["Transparency"] = 1,
-					["Rounding"] = 4,
+					["Rounding"] = 2,
 					["Data"] = pixel_image_data,
 					["ZIndex"] = zindex + 1,
 					["Visible"] = true,
@@ -6525,7 +6598,7 @@ do
 					["Position"] = udim2_new(0, 1, 0, 1),
 					["Size"] = udim2_new(1, -2, 1, -2),
 					["Color"] = menu["colors"]["background"],
-					["Rounding"] = 4,
+					["Rounding"] = 2,
 					["Data"] = pixel_image_data,
 					["Transparency"] = 1,
 					["ZIndex"] = zindex + 2,
@@ -6533,27 +6606,38 @@ do
 				})
 				local slider_fill = drawing_proxy["new"]("Image", {
 					["Parent"] = slider_inside,
-					["Position"] = udim2_new(0, 1, 0, 1),
-					["Size"] = udim2_new(0, 0, 1, -2),
+					["Position"] = udim2_new(0, 0, 0, 0),
+					["Size"] = udim2_new(0, 0, 1, 0),
 					["Color"] = menu["colors"]["accent"],
-					["Rounding"] = 4,
+					["Rounding"] = 2,
 					["Data"] = pixel_image_data,
-					["Transparency"] = 0.5,
+					["Transparency"] = 1,
 					["ZIndex"] = zindex + 3,
 					["Visible"] = true,
 				})
-				local slider_line = drawing_proxy["new"]("Square", {
-					["Parent"] = frame,
-					["Position"] = udim2_new(0, text["TextBounds"]["X"] + (elements["toggle"] and 20 or 3), 0, 2),
-					["Size"] = udim2_new(0, 1, 0, 8),
-					["Color"] = menu["colors"]["dark_text"],
-					["Visible"] = true,
-					["Filled"] = true,
-					["Transparency"] = 0.5,
+				local slider_fill_obj = type(slider_fill["object"]) == "table" and rawget(slider_fill["object"], "__OBJECT")
+				if slider_fill_obj then
+					create_instance("UIGradient", {
+						["Color"] = ColorSequence.new({
+							ColorSequenceKeypoint.new(0, color3_fromrgb(55, 55, 55)),
+							ColorSequenceKeypoint.new(1, color3_fromrgb(185, 185, 185)),
+						}),
+						["Parent"] = slider_fill_obj,
+					})
+				end
+				local slider_knob = drawing_proxy["new"]("Image", {
+					["Parent"] = slider_inside,
+					["Position"] = udim2_new(0, 0, 0, -1),
+					["Size"] = udim2_new(0, 2, 1, 2),
+					["Color"] = color3_fromrgb(218, 222, 232),
+					["Rounding"] = 1,
+					["Data"] = pixel_image_data,
+					["Transparency"] = 1,
 					["ZIndex"] = zindex + 4,
+					["Visible"] = true,
 				})
 				local slider_text = drawing_proxy["new"]("Text", {
-					["Color"] = menu["colors"]["dark_text"],
+					["Color"] = menu["colors"]["accent"],
 					["Text"] = "",
 					["Size"] = 12,
 					["Font"] = 1,
@@ -6561,12 +6645,12 @@ do
 					["Visible"] = true,
 					["Parent"] = frame,
 					["ZIndex"] = zindex + 5,
-					["Position"] = udim2_new(0, text["TextBounds"]["X"] + (elements["toggle"] and 24 or 7), 0, -1),
+					["Position"] = udim2_new(1, 0, 0, -1),
 				})
 				local slider_click = drawing_proxy["new"]("Square", {
-					["Parent"] = slider_line,
-					["Position"] = udim2_new(0, 0, 0, -1),
-					["Size"] = udim2_new(0, 50, 0, 10),
+					["Parent"] = frame,
+					["Position"] = udim2_new(1, -50, 0, -1),
+					["Size"] = udim2_new(0, 50, 0, 12),
 					["Transparency"] = 0,
 					["Filled"] = true,
 					["ZIndex"] = zindex + 5,
@@ -6579,7 +6663,7 @@ do
 				new_element["drawings"]["slider_border"] = slider_border
 				new_element["drawings"]["slider_inside"] = slider_inside
 				new_element["drawings"]["slider_fill"] = slider_fill
-				new_element["drawings"]["slider_line"] = slider_line
+				new_element["drawings"]["slider_knob"] = slider_knob
 				new_element["drawings"]["slider_text"] = slider_text
 
 				new_element["on_slider_change"] = signal["new"]()
@@ -6740,16 +6824,7 @@ do
 					["ZIndex"] = zindex + 3,
 					["Position"] = udim2_new(0, 3, 0, 0),
 				})
-				local dropdown_arrow = drawing_proxy["new"]("Image", {
-					["Color"] = menu["colors"]["dark_text"],
-					["Data"] = arrow_image_data,
-					["Size"] = udim2_new(0, 8, 0, 8),
-					["Position"] = udim2_new(1, -11, 0.5, -4),
-					["Transparency"] = 1,
-					["Visible"] = true,
-					["ZIndex"] = zindex + 3,
-					["Parent"] = dropdown_inside,
-				})
+				local dropdown_arrow = ui_state["create_dropdown_arrow"](dropdown_inside)
 
 				new_element["drawings"]["dropdown_border"] = dropdown_border
 				new_element["drawings"]["dropdown_inside"] = dropdown_inside
@@ -6764,10 +6839,10 @@ do
 
 				create_hover_connection(parent, dropdown_border, function()
 					tween(dropdown_border, { Color = menu["colors"]["highlighted"] }, circular, out, 0.17)
-					tween(dropdown_arrow, { Color = menu["colors"]["highlighted"] }, circular, out, 0.17)
+					tween(dropdown_arrow, { Color = menu["colors"]["active_text"] }, circular, out, 0.17)
 				end, function()
 					tween(dropdown_border, { Color = menu["colors"]["border"] }, circular, out, 0.17)
-					tween(dropdown_arrow, { Color = menu["colors"]["dark_text"] }, circular, out, 0.17)
+					tween(dropdown_arrow, { Color = menu["colors"]["accent"] }, circular, out, 0.17)
 				end)
 
 				local extensions = properties["use_custom_extensions"]
@@ -7240,11 +7315,20 @@ do
 		local ratio = max > min and (value - min) / (max - min) or 0
 		tween(
 			drawings["slider_fill"],
-			{ tween_size = udim2_new(ratio, value == max and -2 or 0, 1, -2) },
+			{ tween_size = udim2_new(ratio, 0, 1, 0) },
 			exponential,
 			out,
 			0.2
 		)
+		if drawings["slider_knob"] then
+			tween(
+				drawings["slider_knob"],
+				{ tween_position = udim2_new(ratio, -floor(ratio * 2 + 0.5), 0, -1) },
+				exponential,
+				out,
+				0.2
+			)
+		end
 		if drawings["slider_glow"] then
 			tween(
 				drawings["slider_glow"],
@@ -7257,13 +7341,12 @@ do
 
 		local text = drawings["slider_text"]
 		if value == min then
-			tween(drawings["slider_line"], { Color = menu["colors"]["dark_text"] }, circular, out, 0.2)
 			text["Text"] = self["slider_min_text"] or self["slider_prefix"] .. value .. self["slider_suffix"]
 		else
-			tween(drawings["slider_line"], { Color = menu["colors"]["accent"] }, circular, out, 0.2)
 			text["Text"] = (value == max and self["slider_max_text"])
 				or self["slider_prefix"] .. value .. self["slider_suffix"]
 		end
+		text["Position"] = udim2_new(1, -text["TextBounds"]["X"], 0, -1)
 
 		local keybind = keybind_data[self]
 
@@ -8087,10 +8170,13 @@ do
 
 							if slider_fill then
 								slider_fill["Color"] = color
-
-								if raw_flags[element["slider_flag"]] > element["slider_min"] then
-									drawings["slider_line"]["Color"] = color
+								if drawings["slider_text"] then
+									drawings["slider_text"]["Color"] = color
 								end
+							end
+
+							if drawings["dropdown_arrow"] then
+								drawings["dropdown_arrow"]["Color"] = color
 							end
 
 							if checkmark then
@@ -8117,12 +8203,15 @@ do
 
 					if slider_fill then
 						slider_fill["Color"] = color
-
-						if raw_flags[element["slider_flag"]] > element["slider_min"] then
-							drawings["slider_line"]["Color"] = color
+						if drawings["slider_text"] then
+							drawings["slider_text"]["Color"] = color
 						end
 					end
 
+					if drawings["dropdown_arrow"] then
+						drawings["dropdown_arrow"]["Color"] = color
+					end
+						
 					if checkmark then
 						checkmark["Color"] = color
 					end
@@ -9373,12 +9462,10 @@ do
 								for _, element in section["elements"] do
 									local drawings = element["drawings"]
 									local text = drawings["dropdown_text"]
-									local dropdown_arrow = drawings["dropdown_arrow"]
 									local button_text = drawings["button_text"]
 									local button_icon = drawings["button_icon"]
 									local textbox_text = drawings["textbox_text"]
 									local keybind_text = drawings["keybind_text"]
-									local slider_text = drawings["slider_text"]
 									local text2 = drawings["text2"]
 
 									if text then
@@ -9404,14 +9491,6 @@ do
 									if keybind_text then
 										keybind_text["Color"] = color
 									end
-
-									if dropdown_arrow then
-										dropdown_arrow["Color"] = color
-									end
-
-									if slider_text then
-										slider_text["Color"] = color
-									end
 								end
 							end
 						end
@@ -9421,8 +9500,6 @@ do
 						for _, element in settings["elements"] do
 							local drawings = element["drawings"]
 							local text = drawings["dropdown_text"]
-							local dropdown_arrow = drawings["dropdown_arrow"]
-							local slider_text = drawings["slider_text"]
 							local text2 = drawings["text2"]
 							local button_text = drawings["button_text"]
 							local button_icon = drawings["button_icon"]
@@ -9435,10 +9512,6 @@ do
 
 							if textbox_text then
 								textbox_text["Color"] = color
-							end
-
-							if dropdown_arrow then
-								dropdown_arrow["Color"] = color
 							end
 
 							if keybind_text then
@@ -9455,10 +9528,6 @@ do
 
 							if button_icon then
 								button_icon["Color"] = color
-							end
-
-							if slider_text then
-								slider_text["Color"] = color
 							end
 						end
 					end
@@ -9603,13 +9672,6 @@ do
 
 					for _, settings in menu["settings"] do
 						for _, element in settings["elements"] do
-							local drawings = element["drawings"]
-							local dropdown_arrow = drawings["dropdown_arrow"]
-
-							if dropdown_arrow then
-								dropdown_arrow["Color"] = color
-							end
-
 							local toggle_flag = element["toggle_flag"]
 
 							if not toggle_flag or not raw_flags[toggle_flag] then
