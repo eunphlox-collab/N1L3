@@ -1429,7 +1429,8 @@ do
 
 		self["activated"] = activated
 
-		on_keybind_change:Fire(self, element, activated)
+		local show = activated and (self["key"] ~= nil or self["method"] == 4)
+		on_keybind_change:Fire(self, element, show)
 	end
 
 	-- > ( keybinds list )
@@ -1722,7 +1723,9 @@ do
 
 	ui_state["format_bind_name"] = function(kb, el)
 		local k = kb["key"]
-		if k then
+		if kb["method"] == 4 then
+			return "[always] " .. el["name"]
+		elseif k then
 			return "[" .. (shortened_characters[k] or k["Name"]:lower()) .. "] " .. el["name"]
 		end
 		return el["name"]
@@ -1932,8 +1935,12 @@ do
 				["shadow"] = keybind_shadow,
 			}
 
-			if keybind["value"] then
-				menu["show_bind"](keybind)
+			if keybind["activated"] and (keybind["key"] ~= nil or keybind["method"] == 4) then
+				if menu["keybinds_visible"] then
+					menu["show_bind"](keybind)
+				else
+					active_binds[#active_binds + 1] = keybind
+				end
 			end
 		end
 	end)
@@ -2913,6 +2920,191 @@ do
 				keybind_border["Visible"] = false
 			end
 		end)
+	end
+
+	local keybind_mode_names = {
+		[1] = "toggle",
+		[2] = "not hold",
+		[3] = "hold",
+		[4] = "always",
+	}
+	local keybind_mode_ids = {
+		["toggle"] = 1,
+		["not hold"] = 2,
+		["hold"] = 3,
+		["always"] = 4,
+	}
+
+	local open_keybind = function(element)
+		if actives["dropdown"] then
+			close_dropdown(actives["dropdown"])
+		end
+		if actives["colorpicker"] then
+			close_colorpicker(actives["colorpicker"])
+		end
+		if actives["context"] then
+			close_context(actives["context"])
+		end
+		if actives["settings"] then
+			close_settings(actives["settings"])
+		end
+		if actives["keybind"] then
+			local was_same = actives["keybind"] == element
+			close_keybind()
+			if was_same then
+				return
+			end
+		end
+
+		local kb_data = keybind_data[element]
+		if not kb_data then
+			return
+		end
+
+		actives["keybind"] = element
+		keybind_section["total_y_size"] = 10
+
+		local new_keybind = keybind_section:create_element({
+			["name"] = "key",
+		}, {
+			["keybind"] = {
+				["flag"] = tostring({}):sub(math_random(8, 12)),
+			},
+		}, true)
+		new_keybind:set_key(kb_data["key"])
+
+		local keybind_type = keybind_section:create_element({
+			["name"] = "type",
+		}, {
+			["dropdown"] = {
+				["flag"] = tostring({}):sub(math_random(8, 12)),
+				["requires_one"] = true,
+				["options"] = { "always", "toggle", "hold", "not hold" },
+				["default"] = { keybind_mode_names[kb_data["method"]] or "toggle" },
+			},
+		}, true)
+
+		create_connection(keybind_type["on_dropdown_change"], function(value)
+			local mode_name = value[1]
+			local new_method = keybind_mode_ids[mode_name] or 1
+			kb_data["method"] = new_method
+			element:update_keybind_badge()
+			if new_method == 4 then
+				kb_data:set_activated(true)
+			elseif new_method == 2 then
+				kb_data:set_activated(kb_data["key"] ~= nil)
+			else
+				kb_data:set_activated(false)
+			end
+			on_keybind_updated:Fire(kb_data, element)
+		end)
+
+		if element["options"] then
+			local new_dropdown = keybind_section:create_element({
+				["name"] = "new value",
+			}, {
+				["dropdown"] = {
+					["default"] = kb_data["value"],
+					["flag"] = tostring({}):sub(math_random(8, 12)),
+					["options"] = element["options"],
+					["requires_one"] = element["requires_one"],
+					["multi"] = element["multi"],
+				},
+			}, true)
+
+			create_connection(new_dropdown["on_dropdown_change"], function(value)
+				kb_data["value"] = value
+				if kb_data["activated"] then
+					element:set_dropdown(value, true)
+				end
+			end)
+		elseif element["slider_flag"] then
+			local new_slider = keybind_section:create_element({
+				["name"] = "new value",
+			}, {
+				["slider"] = {
+					["default"] = kb_data["value"],
+					["flag"] = tostring({}):sub(math_random(8, 12)),
+					["min"] = element["slider_min"],
+					["max"] = element["slider_max"],
+					["min_text"] = element["slider_min_text"],
+					["prefix"] = element["slider_prefix"],
+					["suffix"] = element["slider_suffix"],
+					["max_text"] = element["slider_max_text"],
+					["decimals"] = element["slider_decimals"],
+				},
+			}, true)
+
+			create_connection(new_slider["on_slider_change"], function(value)
+				kb_data["value"] = value
+				on_keybind_updated:Fire(kb_data, element)
+				if kb_data["activated"] then
+					element:set_slider(value, true)
+				end
+			end)
+		elseif not element["toggle_flag"] then
+			keybind_type:set_visible(false)
+		end
+
+		create_connection(new_keybind["on_key_change"], function(key)
+			kb_data["key"] = key
+			element:update_keybind_badge()
+			if kb_data["method"] == 2 then
+				kb_data:set_activated(key ~= nil)
+			elseif kb_data["method"] ~= 4 and key == nil then
+				kb_data:set_activated(false)
+			end
+			on_keybind_updated:Fire(kb_data, element)
+		end)
+
+		local reset_btn = keybind_section:create_element({
+			["name"] = "reset keybind",
+		}, {
+			["button"] = {
+				["fake"] = true,
+			},
+		}, true)
+
+		create_connection(reset_btn["on_clicked"], function()
+			kb_data["key"] = nil
+			kb_data["method"] = 1
+			if kb_data["type"] ~= 4 then
+				kb_data:set_activated(false)
+			else
+				kb_data["activated"] = false
+				on_keybind_change:Fire(kb_data, element, false)
+			end
+			element:update_keybind_badge()
+			on_keybind_updated:Fire(kb_data, element)
+			new_keybind:set_key(nil)
+			keybind_type:set_dropdown({ "toggle" }, false, true)
+		end)
+
+		local badge = element["drawings"]["keybind_border"]
+		local pos = badge["real_position"]
+		local sz = badge["real_size"]
+		local screen_size = camera["ViewportSize"] / menu["ui_scale"]
+		local popup_size = keybind_border["real_size"]
+		local x_pos = pos["X"] + sz["X"] + 5
+		local y_pos = pos["Y"]
+
+		if x_pos + popup_size["X"] > screen_size["X"] - 5 then
+			x_pos = screen_size["X"] - popup_size["X"] - 5
+		end
+		if y_pos + popup_size["Y"] > screen_size["Y"] - 5 then
+			y_pos = screen_size["Y"] - popup_size["Y"] - 5
+		end
+
+		keybind_border["Position"] = udim2_new(0, x_pos, 0, y_pos - 5)
+		keybind_border["Visible"] = true
+		tween(
+			keybind_border,
+			{ tween_position = udim2_new(0, x_pos, 0, y_pos), Transparency = 1 },
+			circular,
+			out,
+			0.15
+		)
+		tween(keybind_inside, show_transparency, circular, out, 0.15)
 	end
 
 	local star = base64_decode(
@@ -3948,7 +4140,9 @@ do
 				)
 			then
 				close_keybind(actives["keybind"])
-				close_context(actives["context"])
+				if actives["context"] then
+					close_context(actives["context"])
+				end
 
 				return
 			end
@@ -4764,15 +4958,16 @@ do
 			if not gpe then
 				for element, keybind in keybind_data do
 					local key = keybind["key"]
-					local is_key = user_input_type == key or input["KeyCode"] == key
+					local method = keybind["method"]
+					if key and method ~= 4 then
+						local is_key = user_input_type == key or input["KeyCode"] == key
 
-					if is_key then
-						local method = keybind["method"]
-
-						if method == 1 then
-							keybind:set_activated(not keybind["activated"])
-						else
-							keybind:set_activated(method == 3 and true or false)
+						if is_key then
+							if method == 1 then
+								keybind:set_activated(not keybind["activated"])
+							else
+								keybind:set_activated(method == 3 and true or false)
+							end
 						end
 					end
 				end
@@ -4798,14 +4993,16 @@ do
 			if not gpe then
 				for _, keybind in keybind_data do
 					local key = keybind["key"]
-					local is_key = user_input_type == key or input["KeyCode"] == key
+					local method = keybind["method"]
+					if key and method ~= 4 then
+						local is_key = user_input_type == key or input["KeyCode"] == key
 
-					if is_key then
-						local method = keybind["method"]
-						if method == 2 then
-							keybind:set_activated(true)
-						elseif method == 3 then
-							keybind:set_activated(false)
+						if is_key then
+							if method == 2 then
+								keybind:set_activated(true)
+							elseif method == 3 then
+								keybind:set_activated(false)
+							end
 						end
 					end
 				end
@@ -6303,14 +6500,12 @@ do
 				end
 
 				create_click_connection(parent, toggle_click, function()
+					local kb = keybind_data[new_element]
+					if kb and (kb["method"] == 4 or (kb["method"] == 2 and kb["key"] ~= nil)) then
+						return
+					end
 					new_element:set_toggle(not raw_flags[properties["flag"]])
 				end)
-
-				if not info["fake"] then
-					create_right_click_connection(parent, toggle_click, function(position)
-						open_context(keybind_data[new_element] and { 2, 1 } or { 1 }, new_element, position)
-					end)
-				end
 			elseif element == "slider" then
 				total_y_size += 14
 
@@ -6435,12 +6630,6 @@ do
 						)
 					)
 				end)
-
-				if not info["fake"] then
-					create_right_click_connection(parent, slider_border, function(position)
-						open_context(keybind_data[new_element] and { 2, 1 } or { 1 }, new_element, position)
-					end)
-				end
 
 				new_element:set_slider(properties["default"] or properties["min"])
 			elseif element == "textbox" then
@@ -6653,12 +6842,6 @@ do
 				else
 					create_click_connection(parent, dropdown_border, function()
 						open_dropdown(new_element)
-					end)
-				end
-
-				if not info["fake"] then
-					create_right_click_connection(parent, dropdown_border, function(position)
-						open_context(keybind_data[new_element] and { 2, 1 } or { 1 }, new_element, position)
 					end)
 				end
 
@@ -6963,12 +7146,6 @@ do
 							end)
 						end
 					end)
-
-					if not info["fake"] then
-						create_right_click_connection(parent, button_border, function(position)
-							open_context(keybind_data[new_element] and { 2, 1 } or { 1 }, new_element, position)
-						end)
-					end
 				end
 			end
 		end
@@ -7030,19 +7207,13 @@ do
 
 	function element:set_toggle(value, just_keybind)
 		local keybind = keybind_data[self]
-		if keybind then
-			if not just_keybind then
-				local is_on_not_held = keybind["method"] == 2
-				keybind["value"] = value
-				keybind["activated"] = is_on_not_held or value
-				spawn(on_keybind_change["Fire"], on_keybind_change, keybind, self, is_on_not_held or value)
-
-				if is_on_not_held then
-					return
-				end
-			end
+		if keybind and not just_keybind then
+			keybind["value"] = value
+			keybind["activated"] = value
+			local show = value and (keybind["key"] ~= nil or keybind["method"] == 4)
+			spawn(on_keybind_change["Fire"], on_keybind_change, keybind, self, show)
 		end
-
+		
 		local drawings = self["drawings"]
 		tween(
 			drawings["text"],
@@ -7356,8 +7527,141 @@ do
 		end)
 
 		menu["settings"][self] = new_settings
+		self:update_right_layout()
 
 		return new_settings
+	end
+
+	function element:update_right_layout()
+		local drawings = self["drawings"]
+		local kb_border = drawings["keybind_border"]
+		local cog_icon = drawings["cog_icon"]
+		if cog_icon then
+			if kb_border then
+				local kb_w = kb_border["size"]["X"]["Offset"]
+				cog_icon["Position"] = udim2_new(1, -(kb_w + 15), 0, 1)
+			else
+				cog_icon["Position"] = udim2_new(1, -10, 0, 1)
+			end
+		end
+	end
+
+	function element:update_keybind_badge()
+		local drawings = self["drawings"]
+		local kb_border = drawings["keybind_border"]
+		local kb_inside = drawings["keybind_inside"]
+		local kb_text = drawings["keybind_text"]
+		local kb_data = keybind_data[self]
+		if not kb_border or not kb_data then
+			return
+		end
+
+		local key = kb_data["key"]
+		if kb_data["method"] == 4 then
+			kb_text["Text"] = "always"
+		elseif key then
+			kb_text["Text"] = shortened_characters[key] or key["Name"]:lower()
+		else
+			kb_text["Text"] = "none"
+		end
+
+		local size = kb_text["TextBounds"]["X"] + 8
+		kb_border["Size"] = udim2_new(0, size, 0, 12)
+		kb_border["Position"] = udim2_new(1, -size, 0, 0)
+		kb_inside["Size"] = udim2_new(1, -2, 1, -2)
+		kb_text["Position"] = udim2_new(0, (size - 2) / 2, 0, -2)
+
+		self:update_right_layout()
+	end
+
+	function element:create_keybind(properties)
+		properties = properties or {}
+		local frame = self["frame"]
+		local zindex = frame["ZIndex"]
+
+		local kb_type = self["options"] and 1
+			or self["slider_flag"] and 2
+			or self["toggle_flag"] and 3
+			or 4
+
+		local default_mode = keybind_mode_ids[properties["mode"]] or 1
+		local default_key = properties["default"]
+		local current_val = kb_type == 1 and raw_flags[self["dropdown_flag"]]
+			or kb_type == 2 and raw_flags[self["slider_flag"]]
+			or kb_type == 3 and raw_flags[self["toggle_flag"]]
+			or ""
+
+		local kb_data = setmetatable({
+			["key"] = default_key,
+			["method"] = default_mode,
+			["value"] = current_val,
+			["original_value"] = current_val,
+			["activated"] = default_mode == 4 or (default_mode == 2 and default_key ~= nil),
+			["type"] = kb_type,
+			["element"] = self,
+		}, keybind)
+
+		keybind_data[self] = kb_data
+		self["has_keybind"] = true
+
+		local kb_border = drawing_proxy["new"]("Image", {
+			["Parent"] = frame,
+			["Position"] = udim2_new(1, -40, 0, 0),
+			["Size"] = udim2_new(0, 40, 0, 12),
+			["Color"] = menu["colors"]["border"],
+			["Transparency"] = 1,
+			["Rounding"] = 4,
+			["Data"] = pixel_image_data,
+			["ZIndex"] = zindex + 2,
+			["Visible"] = true,
+		})
+		local kb_inside = drawing_proxy["new"]("Image", {
+			["Parent"] = kb_border,
+			["Position"] = udim2_new(0, 1, 0, 1),
+			["Size"] = udim2_new(1, -2, 1, -2),
+			["Color"] = menu["colors"]["background"],
+			["Transparency"] = 1,
+			["Rounding"] = 4,
+			["Data"] = pixel_image_data,
+			["ZIndex"] = zindex + 3,
+			["Visible"] = true,
+		})
+		local kb_text = drawing_proxy["new"]("Text", {
+			["Color"] = menu["colors"]["dark_text"],
+			["Text"] = "none",
+			["Size"] = 12,
+			["Font"] = 1,
+			["Transparency"] = 1,
+			["Visible"] = true,
+			["Parent"] = kb_inside,
+			["Center"] = true,
+			["ZIndex"] = zindex + 4,
+			["Position"] = udim2_new(0.5, 0, 0, -2),
+		})
+
+		self["drawings"]["keybind_border"] = kb_border
+		self["drawings"]["keybind_inside"] = kb_inside
+		self["drawings"]["keybind_text"] = kb_text
+
+		self:update_keybind_badge()
+
+		create_hover_connection(frame, kb_border, function()
+			tween(kb_border, { Color = menu["colors"]["highlighted"] }, circular, out, 0.17)
+		end, function()
+			tween(kb_border, { Color = menu["colors"]["border"] }, circular, out, 0.17)
+		end)
+
+		create_click_connection(frame, kb_border, function()
+			open_keybind(self)
+		end)
+
+		on_keybind_created:Fire(kb_data, self)
+
+		if kb_data["activated"] and kb_type ~= 4 then
+			kb_data:set_activated(true)
+		end
+
+		return kb_data
 	end
 
 	function element:remove()
@@ -8037,7 +8341,7 @@ do
 			end
 
 			for element, data in keybind_data do
-				if type(element) == "table" then
+				if type(element) == "table" and (data["key"] ~= nil or data["method"] == 4) then
 					local type = data["type"]
 					local flag =
 						data["element"][type == 1 and "dropdown_flag" or type == 2 and "slider_flag" or type == 3 and "toggle_flag" or type == 4 and "name"]
@@ -8053,7 +8357,9 @@ do
 						["activated"] = data["activated"] or false,
 					}
 
-					config[flag] = original_value
+					if data["method"] ~= 1 and data["method"] ~= 4 then
+						config[flag] = original_value
+					end
 				end
 			end
 
@@ -8127,9 +8433,16 @@ do
 						end
 					end
 
-					for element, keybind in keybind_data do
-						if element ~= 1 then
-							on_keybind_deleted:Fire(keybind, element, true)
+					for element, kb in keybind_data do
+						if type(element) == "table" then
+							kb["key"] = nil
+							kb["method"] = 1
+							kb["activated"] = false
+							on_keybind_change:Fire(kb, element, false)
+							if element["update_keybind_badge"] then
+								element:update_keybind_badge()
+							end
+							on_keybind_updated:Fire(kb, element)
 						end
 					end
 
@@ -8146,20 +8459,14 @@ do
 					local loaded_keybinds = {}
 
 					if keybinds then
-						for _, data in keybind_data do
-							if type(_) == "table" then
-								keybind_data[_] = nil
-							end
-						end
-
 						for _, new_keybind in keybinds do
 							local flag = new_keybind["flag"]
-							local type = new_keybind["type"]
-							local flag_name = type == 1 and "dropdown_flag"
-								or type == 2 and "slider_flag"
-								or type == 3 and "toggle_flag"
-								or type == 4 and "name"
-							local new_keybind_data = nil
+							local kb_type = new_keybind["type"]
+							local flag_name = kb_type == 1 and "dropdown_flag"
+								or kb_type == 2 and "slider_flag"
+								or kb_type == 3 and "toggle_flag"
+								or kb_type == 4 and "name"
+							local target_element = nil
 
 							local key = new_keybind["key"]
 							local s = key == nil
@@ -8175,10 +8482,10 @@ do
 							end
 
 							if s then
-								local method = new_keybind["method"]
+								local method = new_keybind["method"] or 1
 								local saved_activated = new_keybind["activated"]
 								if saved_activated == nil then
-									saved_activated = method == 2
+									saved_activated = method == 4 or (method == 2 and key ~= nil)
 								end
 
 								for _, group in menu["groups"] do
@@ -8186,20 +8493,9 @@ do
 										for _, section in tab["sections"] do
 											local elements = section["elements"]
 											for i = 1, #elements do
-												local element = elements[i]
-												if element[flag_name] == flag then
-													new_keybind_data = setmetatable({
-														["method"] = method,
-														["original_value"] = new_keybind["og_value"],
-														["value"] = (type == 4 and "")
-															or (type == 3 and saved_activated)
-															or (type ~= 3 and new_keybind["value"]),
-														["type"] = type,
-														["activated"] = saved_activated,
-														["element"] = element,
-														["key"] = key,
-													}, keybind)
-
+												local el = elements[i]
+												if el[flag_name] == flag and keybind_data[el] then
+													target_element = el
 													break
 												end
 											end
@@ -8207,36 +8503,36 @@ do
 									end
 								end
 
-								for _, settings in menu["settings"] do
-									local elements = settings["elements"]
-									for i = 1, #elements do
-										local element = elements[i]
-										if element[flag_name] == flag then
-											new_keybind_data = setmetatable({
-												["method"] = method,
-												["original_value"] = new_keybind["og_value"],
-												["value"] = (type == 4 and "")
-													or (type == 3 and saved_activated)
-													or (type ~= 3 and new_keybind["value"]),
-												["type"] = type,
-												["activated"] = saved_activated,
-												["element"] = element,
-												["key"] = key,
-											}, keybind)
-											break
+								if not target_element then
+									for _, settings in menu["settings"] do
+										local elements = settings["elements"]
+										for i = 1, #elements do
+											local el = elements[i]
+											if el[flag_name] == flag and keybind_data[el] then
+												target_element = el
+												break
+											end
 										end
 									end
 								end
 
-								if new_keybind_data then
-									local element = new_keybind_data["element"]
-									keybind_data[element] = new_keybind_data
+								if target_element then
+									local kb = keybind_data[target_element]
+									kb["method"] = method
+									kb["original_value"] = new_keybind["og_value"]
+									kb["value"] = (kb_type == 4 and "")
+										or (kb_type == 3 and saved_activated)
+										or (kb_type ~= 3 and new_keybind["value"])
+									kb["activated"] = saved_activated
+									kb["key"] = key
+
+									target_element:update_keybind_badge()
+									on_keybind_updated:Fire(kb, target_element)
+
 									loaded_keybinds[#loaded_keybinds + 1] = {
-										new_keybind_data,
+										kb,
 										saved_activated,
 									}
-
-									on_keybind_created:Fire(new_keybind_data, element)
 								end
 							end
 						end
@@ -8475,8 +8771,8 @@ do
 					for i = 1, #loaded_keybinds do
 						local kb = loaded_keybinds[i][1]
 						local act = loaded_keybinds[i][2]
-						if kb["type"] ~= 4 then
-							kb:set_activated(act)
+						if kb["type"] ~= 4 and (kb["key"] ~= nil or kb["method"] == 4) then
+							kb:set_activated(kb["method"] == 4 and true or act)
 						end
 					end
 
