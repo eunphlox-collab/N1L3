@@ -551,6 +551,21 @@ do
 
 	-- > ( drawing proxy )
 
+	local text_service = cloneref(game:GetService("TextService"))
+	local ui_font_face = Font.new(
+		"rbxasset://fonts/families/Montserrat.json",
+		Enum["FontWeight"]["Medium"],
+		Enum["FontStyle"]["Normal"]
+	)
+	pcall(function()
+		local params = Instance["new"]("GetTextBoundsParams")
+		params["Text"] = "A"
+		params["Font"] = ui_font_face
+		params["Size"] = 14
+		params["Width"] = 10000
+		text_service:GetTextBoundsAsync(params)
+	end)
+
 	drawing_proxy = {}
 	local create1 = identifyexecutor() == "AWP" and Drawing["new"] or drawing["new"]
 
@@ -642,7 +657,7 @@ do
 				end
 			end
 
-			if class == "Text" and not properties["keep_bold"] then
+			if class == "Text" then
 				local inst = type(object) == "table" and rawget(object, "__OBJECT")
 				if not inst then
 					local ok, res = pcall(function()
@@ -655,13 +670,12 @@ do
 				if typeof(inst) == "Instance" then
 					local label = inst:IsA("TextLabel") and inst or inst:FindFirstChildWhichIsA("TextLabel", true)
 					if label then
-						pcall(function()
-							label["FontFace"] = Font.new(
-								"rbxasset://fonts/families/Montserrat.json",
-								Enum["FontWeight"]["Medium"],
-								Enum["FontStyle"]["Normal"]
-							)
-						end)
+						rawset(proxy, "text_label", label)
+						if not properties["keep_bold"] then
+							pcall(function()
+								label["FontFace"] = ui_font_face
+							end)
+						end
 					end
 				end
 			end
@@ -903,6 +917,13 @@ do
 			elseif property == "Position" then
 				return self["real_position"]
 			elseif property == "TextBounds" then
+				local label = rawget(self, "text_label")
+				if label then
+					local tb = label["TextBounds"]
+					if tb["X"] > 0 or label["Text"] == "" then
+						return tb / get_scale(self)
+					end
+				end
 				return self["object"]["TextBounds"] / get_scale(self)
 			end
 			return self["object"][property]
@@ -6655,8 +6676,8 @@ do
 				if slider_fill_obj then
 					create_instance("UIGradient", {
 						["Color"] = ColorSequence.new({
-							ColorSequenceKeypoint.new(0, color3_fromrgb(72, 72, 72)),
-							ColorSequenceKeypoint.new(1, color3_fromrgb(255, 255, 255)),
+							ColorSequenceKeypoint.new(0, color3_fromrgb(65, 65, 65)),
+							ColorSequenceKeypoint.new(1, color3_fromrgb(185, 185, 185)),
 						}),
 						["Parent"] = slider_fill_obj,
 					})
@@ -8063,7 +8084,7 @@ do
 					["Parent"] = inside_obj,
 				}) or nil
 
-				local x_size = 32 + text["TextBounds"]["X"]
+				local x_size = 36 + text["TextBounds"]["X"]
 				local size = udim2_new(0, x_size, 0, 24)
 
 				inside["Size"] = size
