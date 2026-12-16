@@ -658,7 +658,7 @@ do
 						pcall(function()
 							label["FontFace"] = Font.new(
 								"rbxasset://fonts/families/BuilderSans.json",
-								Enum["FontWeight"]["Medium"],
+								Enum["FontWeight"]["Regular"],
 								Enum["FontStyle"]["Normal"]
 							)
 						end)
