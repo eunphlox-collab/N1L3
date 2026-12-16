@@ -551,8 +551,8 @@ do
 
 	-- > ( drawing proxy )
 
-	local text_service = cloneref(game:GetService("TextService"))
-	local ui_font_face = Font.new(
+	drawing_proxy = {}
+	drawing_proxy["font_face"] = Font.new(
 		"rbxasset://fonts/families/Montserrat.json",
 		Enum["FontWeight"]["Medium"],
 		Enum["FontStyle"]["Normal"]
@@ -560,13 +560,12 @@ do
 	pcall(function()
 		local params = Instance["new"]("GetTextBoundsParams")
 		params["Text"] = "A"
-		params["Font"] = ui_font_face
+		params["Font"] = drawing_proxy["font_face"]
 		params["Size"] = 14
 		params["Width"] = 10000
-		text_service:GetTextBoundsAsync(params)
+		cloneref(game:GetService("TextService")):GetTextBoundsAsync(params)
 	end)
-
-	drawing_proxy = {}
+	
 	local create1 = identifyexecutor() == "AWP" and Drawing["new"] or drawing["new"]
 
 	drawing_proxy.new = identifyexecutor() == "AWP"
@@ -673,7 +672,7 @@ do
 						rawset(proxy, "text_label", label)
 						if not properties["keep_bold"] then
 							pcall(function()
-								label["FontFace"] = ui_font_face
+								label["FontFace"] = drawing_proxy["font_face"]
 							end)
 						end
 					end
@@ -8299,6 +8298,7 @@ do
 
 		-- >> ( config system )
 
+        do
 		local function to_base64(input)
 			if base64_encode then
 				return base64_encode(input)
@@ -8928,6 +8928,7 @@ do
 				end
 			end
 		end)
+        end
 
 		do
 			menu["unload_addon"] = function(name)
