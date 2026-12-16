@@ -6675,8 +6675,8 @@ do
 				if slider_fill_obj then
 					create_instance("UIGradient", {
 						["Color"] = ColorSequence.new({
-							ColorSequenceKeypoint.new(0, color3_fromrgb(65, 65, 65)),
-							ColorSequenceKeypoint.new(1, color3_fromrgb(185, 185, 185)),
+							ColorSequenceKeypoint.new(0, color3_fromrgb(160, 160, 160)),
+							ColorSequenceKeypoint.new(1, color3_fromrgb(160, 160, 160)),
 						}),
 						["Parent"] = slider_fill_obj,
 					})
