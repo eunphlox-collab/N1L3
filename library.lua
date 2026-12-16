@@ -8003,12 +8003,21 @@ do
 				return
 			end
 
+			local path = file_path .. "/configs/" .. name .. ".cfg"
+			local existing = isfile(path) and menu["get_config_data"](readfile(path)) or nil
+			local now = os["date"]("%Y-%m-%d %H:%M")
+			local username = (local_player and local_player["Name"]) or "Unknown"
+
 			local keybinds = {}
 
 			local config = {
 				["keybinds"] = keybinds,
-				["author"] = raw_flags["author"] or LRM_LinkedDiscordID or "Unknown",
-				["date"] = os["date"]("%x"),
+				["creator"] = (existing and (existing["creator"] or existing["author"])) or username,
+				["updated_by"] = username,
+				["created_at"] = (existing and (existing["created_at"] or existing["date"])) or now,
+				["updated_at"] = now,
+				["author"] = username,
+				["date"] = now,
 			}
 
 			for flag, data in flags do
@@ -8048,10 +8057,26 @@ do
 				end
 			end
 
-			writefile(
-				file_path .. "/configs/" .. name .. ".cfg",
-				encrypt(http_service:JSONEncode(config), "^^^^^^^^^^^^^^^^^^^^")
-			)
+			local is_rage = false
+			for flag, binding in flag_elements do
+				if binding[2] == "toggle" and (config[flag] == true or raw_flags[flag] == true) then
+					local el_name = (binding[1]["name"] or ""):lower()
+					local f_lower = flag:lower()
+					if
+						el_name:find("rage")
+						or f_lower == "rage"
+						or f_lower == "ragebot"
+						or f_lower:sub(-5) == "_rage"
+						or f_lower:sub(-8) == "_ragebot"
+					then
+						is_rage = true
+						break
+					end
+				end
+			end
+			config["type"] = is_rage and "rage" or "legit"
+
+			writefile(path, encrypt(http_service:JSONEncode(config), "^^^^^^^^^^^^^^^^^^^^"))
 		end)
 
 		menu["get_config_data"] = LPH_JIT(function(data)
@@ -9820,19 +9845,37 @@ do
 			local s_name = subtab_name or t_name
 			local config_subtab = config_tab["subtabs"][s_name] or config_tab:create_subtab(s_name)
 			config_list = config_subtab:create_panel_section("config list", 1, false, true)
-			config_info = config_subtab:create_section("config info", 2, 0.3, 0)
-			config_editor = config_subtab:create_section("config editor", 2, 0.7, 0.3)
+			config_info = config_subtab:create_section("config info", 2, 0.38, 0)
+			config_editor = config_subtab:create_section("config editor", 2, 0.62, 0.38)
 
 			menu_references["config_list"] = config_list
 
-			local config_author = config_info:create_element({
+			local config_creator = config_info:create_element({
 				["name"] = "creator: ",
+			}, {
+				["info"] = {},
+			})
+
+			local config_updated_by = config_info:create_element({
+				["name"] = "updated by: ",
+			}, {
+				["info"] = {},
+			})
+
+			local config_created_at = config_info:create_element({
+				["name"] = "created: ",
 			}, {
 				["info"] = {},
 			})
 
 			local config_last_updated = config_info:create_element({
 				["name"] = "last updated: ",
+			}, {
+				["info"] = {},
+			})
+
+			local config_type = config_info:create_element({
+				["name"] = "type: ",
 			}, {
 				["info"] = {},
 			})
@@ -9906,12 +9949,8 @@ do
 
 			local autoload_path = file_path .. "/configs/autoload.txt"
 			local config_cache = {}
-			local author_cache = {}
-			local selection_id = 0
 
-			create_connection(config_list["on_selection_change"], function(config)
-				selection_id += 1
-				local current_id = selection_id
+			local function refresh_config_info(config)
 				local data = nil
 
 				if config then
@@ -9921,9 +9960,36 @@ do
 						if isfile(path) then
 							local decoded = menu["get_config_data"](readfile(path))
 							if decoded then
+								local cfg_type = decoded["type"]
+								if not cfg_type then
+									local is_rage = false
+									for flag, binding in flag_elements do
+										if binding[2] == "toggle" and decoded[flag] == true then
+											local el_name = (binding[1]["name"] or ""):lower()
+											local f_lower = flag:lower()
+											if
+												el_name:find("rage")
+												or f_lower == "rage"
+												or f_lower == "ragebot"
+												or f_lower:sub(-5) == "_rage"
+												or f_lower:sub(-8) == "_ragebot"
+											then
+												is_rage = true
+												break
+											end
+										end
+									end
+									cfg_type = is_rage and "rage" or "legit"
+								end
+
 								data = {
-									["date"] = decoded["date"],
-									["author"] = decoded["author"],
+									["creator"] = tostring(decoded["creator"] or decoded["author"] or "Unknown"),
+									["updated_by"] = tostring(
+										decoded["updated_by"] or decoded["creator"] or decoded["author"] or "Unknown"
+									),
+									["created_at"] = tostring(decoded["created_at"] or decoded["date"] or "Unknown"),
+									["updated_at"] = tostring(decoded["updated_at"] or decoded["date"] or "Unknown"),
+									["type"] = cfg_type,
 								}
 								config_cache[config] = data
 							end
@@ -9941,8 +10007,11 @@ do
 					refresh_config_list:set_visible(true, nil, true)
 					config_editor:recalculate_size()
 
-					config_author:set_visible(false, nil, true)
+					config_creator:set_visible(false, nil, true)
+					config_updated_by:set_visible(false, nil, true)
+					config_created_at:set_visible(false, nil, true)
 					config_last_updated:set_visible(false, nil, true)
+					config_type:set_visible(false, nil, true)
 					config_info:recalculate_size()
 				else
 					config_name:set_visible(false, nil, true)
@@ -9954,51 +10023,30 @@ do
 					refresh_config_list:set_visible(false, nil, true)
 					config_editor:recalculate_size()
 
+					config_creator:set_visible(true, nil, true)
+					config_creator:set_info("Text", data["creator"])
+
+					config_updated_by:set_visible(true, nil, true)
+					config_updated_by:set_info("Text", data["updated_by"])
+
+					config_created_at:set_visible(true, nil, true)
+					config_created_at:set_info("Text", data["created_at"])
+
 					config_last_updated:set_visible(true, nil, true)
-					config_last_updated:set_info("Text", data["date"] or "")
+					config_last_updated:set_info("Text", data["updated_at"])
 
-					local author = data["author"]
-					if author and tonumber(author) then
-						local cached_name = author_cache[author]
-						config_author:set_visible(true, nil, true)
-						config_author:set_info("Text", cached_name or "loading...")
-						config_info:recalculate_size()
+					config_type:set_visible(true, nil, true)
+					config_type:set_info("Text", data["type"])
+					config_type:set_info(
+						"Color",
+						data["type"] == "rage" and menu["colors"]["accent"] or menu["colors"]["inactive_text"]
+					)
 
-						if not cached_name then
-							spawn(function()
-								local s, res = pcall(function()
-									local body = request({
-										["Url"] = "https://discord-lookup-api-pied.vercel.app/v1/user/" .. author,
-										["Method"] = "GET",
-										["Headers"] = {
-											["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-											["Accept"] = "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8",
-											["Accept-Language"] = "en-US,en;q=0.9",
-											["Connection"] = "keep-alive",
-											["Referer"] = "https://www.google.com/",
-											["DNT"] = "1",
-											["Upgrade-Insecure-Requests"] = "1",
-										},
-									})
-
-									if body and body["StatusCode"] == 200 then
-										return http_service:JSONDecode(body["Body"])
-									end
-								end)
-								local username = (s and res) and "@" .. res["username"] or "failed to fetch"
-								author_cache[author] = username
-								if selection_id == current_id then
-									config_author:set_info("Text", username)
-								end
-							end)
-						end
-					else
-						config_author:set_visible(false, nil, true)
-						config_author:set_info("Text", "")
-						config_info:recalculate_size()
-					end
+					config_info:recalculate_size()
 				end
-			end)
+			end
+
+			create_connection(config_list["on_selection_change"], refresh_config_info)
 
 			create_connection(create_config["on_clicked"], function()
 				local selected_config = raw_flags["!config_name"]
@@ -10060,6 +10108,7 @@ do
 				if selected_config and tostring(selected_config) and #selected_config > 0 then
 					config_cache[selected_config] = nil
 					menu["save_config"](selected_config)
+					refresh_config_info(selected_config)
 					menu["new_notification"]("successfully updated config " .. selected_config, 1)
 				end
 			end)
@@ -10073,7 +10122,7 @@ do
 				end
 			end)
 
-            create_connection(set_autoload["on_clicked"], function()
+			create_connection(set_autoload["on_clicked"], function()
 				local selected_config = config_list["selected"] and config_list["selected"]["name"]
 
 				if selected_config and tostring(selected_config) and #selected_config > 0 then
@@ -10093,7 +10142,7 @@ do
 							["theme"] = menu["theme"],
 							["hide_on_load"] = menu["hide_on_load"],
 							["ui_blur"] = menu["ui_blur"],
-			                ["ui_background"] = menu["ui_background"],
+							["ui_background"] = menu["ui_background"],
 							["autoload"] = menu["autoload"],
 						})
 					)
@@ -10120,7 +10169,7 @@ do
 						["theme"] = menu["theme"],
 						["hide_on_load"] = menu["hide_on_load"],
 						["ui_blur"] = menu["ui_blur"],
-		                ["ui_background"] = menu["ui_background"],
+						["ui_background"] = menu["ui_background"],
 					})
 				)
 
@@ -10146,9 +10195,12 @@ do
 				})
 			end
 
-			config_author:set_visible(false)
-			update_config:set_visible(false)
+			config_creator:set_visible(false)
+			config_updated_by:set_visible(false)
+			config_created_at:set_visible(false)
 			config_last_updated:set_visible(false)
+			config_type:set_visible(false)
+			update_config:set_visible(false)
 			delete_config:set_visible(false)
 			load_config:set_visible(false)
 			set_autoload:set_visible(false)
