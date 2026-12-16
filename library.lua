@@ -658,7 +658,7 @@ do
 						pcall(function()
 							label["FontFace"] = Font.new(
 								"rbxasset://fonts/families/BuilderSans.json",
-								Enum["FontWeight"]["Regular"],
+								Enum["FontWeight"]["SemiBold"],
 								Enum["FontStyle"]["Normal"]
 							)
 						end)
@@ -1322,7 +1322,6 @@ do
 		["ZIndex"] = 2,
 		["Visible"] = true,
 		["Transparency"] = 1,
-		["keep_bold"] = true,
 	})
 
 	local right_side = drawing_proxy["new"]("Square", {
