@@ -521,7 +521,7 @@ do
 		(camera["ViewportSize"]["Y"] / menu["ui_scale"]) / 2 - menu["height"] * 0.5
 	)
 
-	local half_transparency = { Transparency = 1 }
+	local half_transparency = { Transparency = 0.5 }
 	local stop_panel_search = nil
 	local do_notifications = true
 	local set_active_tab = nil
@@ -1285,7 +1285,7 @@ do
 		["Position"] = udim2_new(0, 0, 0, 0),
 		["Size"] = udim2_new(0, 1, 0, 12),
 		["Filled"] = true,
-		["Transparency"] = 1,
+		["Transparency"] = 0.5,
 		["Color"] = menu["colors"]["accent"],
 		["Visible"] = true,
 	})
@@ -5027,7 +5027,7 @@ do
 			["name"] = name,
 			["text"] = drawing_proxy["new"]("Text", {
 				["Color"] = menu["colors"]["accent"],
-				["Transparency"] = 1,
+				["Transparency"] = 0.5,
 				["Text"] = name,
 				["Parent"] = inside,
 				["Size"] = 14,
@@ -5037,7 +5037,7 @@ do
 			}),
 			["line"] = drawing_proxy["new"]("Square", {
 				["Parent"] = inside,
-				["Transparency"] = 1,
+				["Transparency"] = 0.5,
 				["Position"] = udim2_new(0, 15, 0, initial_offset + 15),
 				["Size"] = udim2_new(0, 70, 0, 1),
 				["Color"] = menu["colors"]["accent"],
@@ -5575,14 +5575,14 @@ do
 			["Size"] = udim2_new(0, 9, 0, 1),
 			["Position"] = udim2_new(0, 1, 0, 0),
 			["Color"] = menu["colors"]["accent"],
-			["Transparency"] = 1,
+			["Transparency"] = 0.5,
 			["Filled"] = true,
 			["ZIndex"] = 4,
 			["Visible"] = true,
 		})
 		local section_label = drawing_proxy["new"]("Text", {
 			["Color"] = menu["colors"]["accent"],
-			["Transparency"] = 1,
+			["Transparency"] = 0.5,
 			["Text"] = name,
 			["Parent"] = section_inside,
 			["Position"] = udim2_new(0, 15, 0, -8),
@@ -5598,7 +5598,7 @@ do
 			["Size"] = udim2_new(1, -(text_bounds + 1), 0, 1),
 			["Color"] = menu["colors"]["accent"],
 			["Filled"] = true,
-			["Transparency"] = 1,
+			["Transparency"] = 0.5,
 			["ZIndex"] = 4,
 			["Visible"] = true,
 		})
@@ -5691,13 +5691,13 @@ do
 			["Size"] = udim2_new(0, 9, 0, 1),
 			["Position"] = udim2_new(0, 1, 0, 0),
 			["Color"] = menu["colors"]["accent"],
-			["Transparency"] = 1,
+			["Transparency"] = 0.5,
 			["Filled"] = true,
 			["Visible"] = true,
 		})
 		local section_label = drawing_proxy["new"]("Text", {
 			["Color"] = menu["colors"]["accent"],
-			["Transparency"] = 1,
+			["Transparency"] = 0.5,
 			["Text"] = name,
 			["Parent"] = section_inside,
 			["Position"] = udim2_new(0, 15, 0, -8),
@@ -5712,7 +5712,7 @@ do
 			["Size"] = udim2_new(1, -(text_bounds + 1), 0, 1),
 			["Color"] = menu["colors"]["accent"],
 			["Filled"] = true,
-			["Transparency"] = 1,
+			["Transparency"] = 0.5,
 			["Visible"] = true,
 		})
 		local element_holder = drawing_proxy["new"]("Square", {
@@ -6343,7 +6343,7 @@ do
 					["Color"] = menu["colors"]["accent"],
 					["Rounding"] = 4,
 					["Data"] = pixel_image_data,
-					["Transparency"] = 1,
+					["Transparency"] = 0.5,
 					["ZIndex"] = zindex + 3,
 					["Visible"] = true,
 				})
@@ -6354,7 +6354,7 @@ do
 					["Color"] = menu["colors"]["dark_text"],
 					["Visible"] = true,
 					["Filled"] = true,
-					["Transparency"] = 1,
+					["Transparency"] = 0.5,
 					["ZIndex"] = zindex + 4,
 				})
 				local slider_text = drawing_proxy["new"]("Text", {
