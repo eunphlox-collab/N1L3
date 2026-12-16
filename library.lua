@@ -644,13 +644,25 @@ do
 
 			if class == "Text" and not properties["keep_bold"] then
 				local inst = type(object) == "table" and rawget(object, "__OBJECT")
-				if inst then
-					pcall(function()
-						local ff = inst["FontFace"]
-						if ff then
-							inst["FontFace"] = Font.new(ff["Family"], Enum["FontWeight"]["Regular"], ff["Style"])
-						end
+				if not inst then
+					local ok, res = pcall(function()
+						return object["__OBJECT"]
 					end)
+					if ok then
+						inst = res
+					end
+				end
+				if typeof(inst) == "Instance" then
+					local label = inst:IsA("TextLabel") and inst or inst:FindFirstChildWhichIsA("TextLabel", true)
+					if label then
+						pcall(function()
+							label["FontFace"] = Font.new(
+								"rbxasset://fonts/families/BuilderSans.json",
+								Enum["FontWeight"]["Medium"],
+								Enum["FontStyle"]["Normal"]
+							)
+						end)
+					end
 				end
 			end
 
@@ -6847,7 +6859,7 @@ do
 					["Parent"] = dropdown_inside,
 					["Center"] = false,
 					["ZIndex"] = zindex + 3,
-					["Position"] = udim2_new(0, 6, 0, 1),
+					["Position"] = udim2_new(0, 3, 0, 1),
 				})
 				local dropdown_arrow = ui_state["create_dropdown_arrow"](dropdown_inside)
 
