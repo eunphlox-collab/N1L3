@@ -657,8 +657,8 @@ do
 					if label then
 						pcall(function()
 							label["FontFace"] = Font.new(
-								"rbxasset://fonts/families/BuilderSans.json",
-								Enum["FontWeight"]["SemiBold"],
+								"rbxasset://fonts/families/GothamSSm.json",
+								Enum["FontWeight"]["Medium"],
 								Enum["FontStyle"]["Normal"]
 							)
 						end)
