@@ -6619,8 +6619,8 @@ do
 				if slider_fill_obj then
 					create_instance("UIGradient", {
 						["Color"] = ColorSequence.new({
-							ColorSequenceKeypoint.new(0, color3_fromrgb(55, 55, 55)),
-							ColorSequenceKeypoint.new(1, color3_fromrgb(185, 185, 185)),
+							ColorSequenceKeypoint.new(0, color3_fromrgb(120, 120, 120)),
+							ColorSequenceKeypoint.new(1, color3_fromrgb(175, 175, 175)),
 						}),
 						["Parent"] = slider_fill_obj,
 					})
@@ -6839,10 +6839,8 @@ do
 
 				create_hover_connection(parent, dropdown_border, function()
 					tween(dropdown_border, { Color = menu["colors"]["highlighted"] }, circular, out, 0.17)
-					tween(dropdown_arrow, { Color = menu["colors"]["active_text"] }, circular, out, 0.17)
 				end, function()
 					tween(dropdown_border, { Color = menu["colors"]["border"] }, circular, out, 0.17)
-					tween(dropdown_arrow, { Color = menu["colors"]["accent"] }, circular, out, 0.17)
 				end)
 
 				local extensions = properties["use_custom_extensions"]
