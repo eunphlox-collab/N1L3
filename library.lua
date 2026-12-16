@@ -554,7 +554,7 @@ do
 	drawing_proxy = {}
 	drawing_proxy["font_face"] = Font.new(
 		"rbxasset://fonts/families/Montserrat.json",
-		Enum["FontWeight"]["Medium"],
+		Enum["FontWeight"]["SemiBold"],
 		Enum["FontStyle"]["Normal"]
 	)
 	pcall(function()
