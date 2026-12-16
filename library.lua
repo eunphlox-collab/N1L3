@@ -6903,6 +6903,8 @@ do
 						if clock() - cooldown > 0.15 and not actives["typing"] then
 							cooldown = clock()
 							if in_confirmation then
+								in_confirmation = false
+								button_text["Text"] = info["text"]
 								new_element["on_clicked"]:Fire()
 								tween(button_inside, { Color = color3_fromrgb(40, 40, 40) }, circular, out, 0.075)
 								delay(0.075, function()
@@ -6910,40 +6912,43 @@ do
 								end)
 								tween(button_text, { ["Color"] = menu["colors"]["dark_text"] }, circular, out, 0.075)
 								tween(button_text, { ["tween_position"] = udim2_new(0, 3, 0, 0) }, circular, out, 0.075)
-								in_confirmation = false
 							else
 								tween(button_text, { Color = menu["colors"]["accent"] }, circular, out, 0.075)
 								local old = cooldown
-								in_confirmation = cooldown
-								for i = 1, 3 do
-									if in_confirmation ~= old then
-										break
+								in_confirmation = old
+								spawn(function()
+									for i = 1, 3 do
+										if in_confirmation ~= old then
+											return
+										end
+										button_text["Text"] = "are you sure? (" .. (4 - i) .. "s left)"
+										tween(
+											button_text,
+											{ ["tween_position"] = udim2_new(0, 3, 0, -1) },
+											circular,
+											out,
+											0.075
+										)
+										wait(0.075)
+										if in_confirmation ~= old then
+											return
+										end
+										tween(
+											button_text,
+											{ ["tween_position"] = udim2_new(0, 3, 0, 0) },
+											circular,
+											out,
+											0.075
+										)
+										wait(0.925)
 									end
-									button_text["Text"] = "are you sure? (" .. (4 - i) .. "s left)"
-									tween(
-										button_text,
-										{ ["tween_position"] = udim2_new(0, 3, 0, -1) },
-										circular,
-										out,
-										0.075
-									)
-									wait(0.075)
-									if in_confirmation ~= old then
-										break
+									if in_confirmation == old then
+										button_text["Text"] = info["text"]
+										tween(button_text, { ["Color"] = menu["colors"]["dark_text"] }, circular, out, 0.075)
+										tween(button_text, { ["tween_position"] = udim2_new(0, 3, 0, 0) }, circular, out, 0.075)
+										in_confirmation = false
 									end
-									tween(
-										button_text,
-										{ ["tween_position"] = udim2_new(0, 3, 0, 0) },
-										circular,
-										out,
-										0.075
-									)
-									wait(0.925)
-								end
-								button_text["Text"] = info["text"]
-								tween(button_text, { ["Color"] = menu["colors"]["dark_text"] }, circular, out, 0.075)
-								tween(button_text, { ["tween_position"] = udim2_new(0, 3, 0, 0) }, circular, out, 0.075)
-								in_confirmation = false
+								end)
 							end
 						end
 					end)
@@ -8685,8 +8690,13 @@ do
 
 		create_click_connection(frame, themes_image, function()
 			local theme_tab = menu_references["theme_tab"]
-			if theme_tab and actives["tab"] ~= theme_tab then
-				set_active_tab(theme_tab)
+			if theme_tab then
+				if actives["tab"] ~= theme_tab then
+					set_active_tab(theme_tab)
+				end
+				if menu_references["theme_subtab"] and theme_tab["active_subtab"] ~= menu_references["theme_subtab"] then
+					theme_tab:set_active_subtab(menu_references["theme_subtab"])
+				end
 			end
 		end)
 
@@ -8696,22 +8706,21 @@ do
 			tween(themes_image, { Color = menu["colors"]["image"] }, circular, out, 0.15)
 		end)
 
-		function menu:setup_themes(section_name)
+		function menu:setup_themes(section_name, tab_name, subtab_name)
 			local theme_tab, theme_list, theme_editor = nil, nil, nil
-			if type(section_name) == "string" then
-				local group_obj = menu["groups"][section_name] or menu.create_group(section_name)
-				theme_tab = group_obj:create_tab("theme", "customize menu colors and visuals")
-				theme_list = group_obj:create_panel_section("theme", "theme list", 1, false, false)
-				theme_section = group_obj:create_section("theme", "theme colors", 2)
-				theme_editor = group_obj:create_section("theme", "theme editor", 2)
-			else
-				theme_tab = section_name:create_tab("theme", "customize menu colors and visuals")
-				theme_list = section_name:create_panel_section("theme", "theme list", 1, false, false)
-				theme_section = section_name:create_section("theme", "theme colors", 2)
-				theme_editor = section_name:create_section("theme", "theme editor", 2)
-			end
+			local group_obj = type(section_name) == "string"
+				and (menu["groups"][section_name] or menu.create_group(section_name))
+				or section_name
+			local t_name = tab_name or "theme"
+			theme_tab = group_obj["tabs"][t_name] or group_obj:create_tab(t_name)
+			local s_name = subtab_name or t_name
+			local theme_subtab = theme_tab["subtabs"][s_name] or theme_tab:create_subtab(s_name)
+			theme_list = theme_subtab:create_panel_section("theme list", 1, false, false)
+			theme_section = theme_subtab:create_section("theme colors", 2)
+			theme_editor = theme_subtab:create_section("theme editor", 2)
 
 			menu_references["theme_tab"] = theme_tab
+			menu_references["theme_subtab"] = theme_subtab
 			menu_references["theme_list"] = theme_list
 
 			local theme_icon = base64_decode(
@@ -9461,6 +9470,16 @@ do
 				})["on_color_change"],
 				function(color)
 					menu["colors"]["highlighted"] = color
+
+					for _, group in menu["groups"] do
+						for _, tab in group["tabs"] do
+							for _, section in tab["sections"] do
+								if section["selected"] and section["selected"]["drawings"]["border"] then
+									section["selected"]["drawings"]["border"]["Color"] = color
+								end
+							end
+						end
+					end
 				end
 			)
 
@@ -9791,21 +9810,18 @@ do
 
 		-- >> ( configs )
 
-		function menu:setup_configs(section_name)
+		function menu:setup_configs(section_name, tab_name, subtab_name)
 			local config_list, config_info, config_editor = nil, nil, nil
-			if type(section_name) == "string" then
-				local config_tab = menu.create_group(section_name)
-				config_tab:create_tab("configs", "create, load and manage your configs")
-				config_list =
-					menu["groups"][section_name]:create_panel_section("configs", "config list", 1, false, true)
-				config_info = menu["groups"][section_name]:create_section("configs", "config info", 2, 0.3, 0)
-				config_editor = menu["groups"][section_name]:create_section("configs", "config editor", 2, 0.7, 0.3)
-			else
-				section_name:create_tab("configs", "create, load and manage your configs")
-				config_list = section_name:create_panel_section("configs", "config list", 1, false, true)
-				config_info = section_name:create_section("configs", "config info", 2, 0.3, 0)
-				config_editor = section_name:create_section("configs", "config editor", 2, 0.7, 0.3)
-			end
+			local group_obj = type(section_name) == "string"
+				and (menu["groups"][section_name] or menu.create_group(section_name))
+				or section_name
+			local t_name = tab_name or "configs"
+			local config_tab = group_obj["tabs"][t_name] or group_obj:create_tab(t_name)
+			local s_name = subtab_name or t_name
+			local config_subtab = config_tab["subtabs"][s_name] or config_tab:create_subtab(s_name)
+			config_list = config_subtab:create_panel_section("config list", 1, false, true)
+			config_info = config_subtab:create_section("config info", 2, 0.3, 0)
+			config_editor = config_subtab:create_section("config editor", 2, 0.7, 0.3)
 
 			menu_references["config_list"] = config_list
 
@@ -10141,6 +10157,18 @@ do
 				menu["load_config"](menu["autoload"])
 				menu["new_notification"]("autoloaded config " .. menu["autoload"], 1)
 			end
+		end
+
+		function menu:setup_settings(section_name)
+			local group_obj = type(section_name) == "string"
+				and (menu["groups"][section_name] or menu.create_group(section_name))
+				or section_name
+			local settings_tab = group_obj:create_tab("settings")
+			settings_tab:create_subtab("configs")
+			settings_tab:create_subtab("theme")
+			self:setup_configs(group_obj, "settings", "configs")
+			self:setup_themes(group_obj, "settings", "theme")
+			return settings_tab
 		end
 	end
 
