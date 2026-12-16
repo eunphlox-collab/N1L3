@@ -2664,7 +2664,7 @@ do
 		["Transparency"] = 0,
 		["Rounding"] = 4,
 		["Data"] = pixel_image_data,
-		["ZIndex"] = 1003,
+		["ZIndex"] = 1050,
 		["Visible"] = false,
 	})
 
@@ -2676,7 +2676,7 @@ do
 		["Rounding"] = 4,
 		["Data"] = pixel_image_data,
 		["Transparency"] = 0,
-		["ZIndex"] = 1004,
+		["ZIndex"] = 1051,
 		["Visible"] = true,
 	})
 
@@ -2783,7 +2783,7 @@ do
 				["Size"] = udim2_new(0, 8, 0, 8),
 				["Data"] = checkmark_image_data,
 				["Transparency"] = 0,
-				["ZIndex"] = 1005,
+				["ZIndex"] = 1052,
 				["Color"] = menu["colors"]["highlighted"],
 				["Visible"] = true,
 			})
@@ -2795,7 +2795,7 @@ do
 				["Transparency"] = 0,
 				["Visible"] = true,
 				["Parent"] = option_click,
-				["ZIndex"] = 1005,
+				["ZIndex"] = 1052,
 				["Position"] = udim2_new(0, 0, 0, 0),
 			})
 
