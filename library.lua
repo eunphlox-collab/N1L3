@@ -323,26 +323,26 @@ local menu = {
 	on_config_loaded = signal["new"](),
 	accent = color3_fromrgb(255, 213, 253),
 	colors = {
-		["shadow"] = color3_fromrgb(154, 213, 222),
-		["accent"] = color3_fromrgb(154, 213, 222),
+		["shadow"] = color3_fromrgb(154, 171, 222),
+		["accent"] = color3_fromrgb(154, 171, 222),
 		["active_text"] = color3_fromrgb(197, 197, 197),
 		["keybind_text"] = color3_fromrgb(197, 197, 197),
 		["border"] = color3_fromrgb(24, 25, 24),
 		["inactive_text"] = color3_fromrgb(75, 72, 72),
-		["highlighted"] = color3_fromrgb(51, 65, 70),
-		["dark_text"] = color3_fromrgb(70, 85, 87),
+		["highlighted"] = color3_fromrgb(51, 58, 70),
+		["dark_text"] = color3_fromrgb(54, 60, 77),
 		["image"] = color3_fromrgb(89, 89, 89),
 		["section"] = color3_fromrgb(6, 6, 6),
 		["background"] = color3_fromrgb(0, 0, 0),
-		["success"] = color3_fromrgb(154, 213, 222),
+		["success"] = color3_fromrgb(154, 171, 222),
 		["error"] = color3_fromrgb(39, 60, 96),
-		["alert"] = color3_fromrgb(30, 51, 61),
-		["logo"] = color3_fromrgb(154, 213, 222),
-		["juju"] = color3_fromrgb(154, 213, 222),
-		["build"] = color3_fromrgb(154, 213, 222),
-		["cursor"] = color3_fromrgb(154, 213, 222),
+		["alert"] = color3_fromrgb(30, 38, 61),
+		["logo"] = color3_fromrgb(154, 171, 222),
+		["juju"] = color3_fromrgb(255, 255, 255),
+		["build"] = color3_fromrgb(154, 171, 222),
+		["cursor"] = color3_fromrgb(154, 171, 222),
 		["ui_background_top"] = color3_fromrgb(0, 0, 0),
-		["ui_background"] = color3_fromrgb(154, 213, 222),
+		["ui_background"] = color3_fromrgb(42, 47, 59),
 	},
 	settings = {},
 	notifications = {},
@@ -387,57 +387,19 @@ do
 
 		local files = {
 			["assets"] = {
-				["api.lua"] = safeHttp("https://raw.githubusercontent.com/eunphlox-collab/N1L3/refs/heads/main/api.lua"),
-				["sparkle.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/sparkle.ogg"),
-				["skeet.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/skeet.ogg"),
-				["neverlose.ogg"] = safeHttp(
-					"https://raw.githubusercontent.com/panduh16/juju/main/assets/neverlose.ogg"
-				),
-				["break.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/break.ogg"),
-				["mc bow.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/mc%20bow.ogg"),
-				["primordial.ogg"] = safeHttp(
-					"https://raw.githubusercontent.com/panduh16/juju/main/assets/primordial.ogg"
-				),
-				["rust.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/rust.ogg"),
-				["sexy.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/sexy.ogg"),
-				["jaydes.png"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/jaydes.png"),
-				["1.png"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/1.png"),
-				["2.png"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/2.png"),
-				["logo.png"] = safeHttp("https://raw.githubusercontent.com/eunphlox-collab/N1L3/refs/heads/main/logo.png"),
-				["saturation.png"] = safeHttp(
-					"https://raw.githubusercontent.com/panduh16/juju/main/assets/saturation.png"
-				),
+				["api.lua"] = function()
+					return safeHttp("https://raw.githubusercontent.com/eunphlox-collab/N1L3/refs/heads/main/api.lua")
+				end,
+				["logo.png"] = function()
+					return safeHttp("https://raw.githubusercontent.com/eunphlox-collab/N1L3/refs/heads/main/logo.png")
+				end,
+				["saturation.png"] = function()
+					return safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/saturation.png")
+				end,
 			},
-			["custom"] = {
-				["textures.json"] = safeHttp(
-					"https://raw.githubusercontent.com/panduh16/juju/main/assets/textures.json"
-				),
-				["character.rbxm"] = debugRBXM(
-					"custom",
-					"character.rbxm",
-					"https://raw.githubusercontent.com/panduh16/juju/main/assets/character.rbxm"
-				),
-				["pinksky.rbxm"] = debugRBXM(
-					"custom",
-					"pinksky.rbxm",
-					"https://raw.githubusercontent.com/panduh16/juju/main/assets/pinksky.rbxm"
-				),
-				["crunch.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/juju.ogg"),
-				["scar.ogg"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/scar.ogg"),
-				["x hit.rbxm"] = debugRBXM(
-					"custom",
-					"x hit.rbxm",
-					"https://raw.githubusercontent.com/panduh16/juju/main/assets/x%20hit.rbxm"
-				),
-				["blossom aura.rbxm"] = debugRBXM(
-					"custom",
-					"blossom aura.rbxm",
-					"https://raw.githubusercontent.com/panduh16/juju/main/assets/blossom%20aura.rbxm"
-				),
-				["spam.json"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/spam.json"),
-			},
+			["custom"] = {},
 			["themes"] = {
-				["default.th"] = safeHttp("https://raw.githubusercontent.com/panduh16/juju/main/assets/default.th"),
+				["default.th"] = [[{"!image_color":[89,89,89],"!error_color":[39,60,96],"!cursor_color":[154,171,222],"!build_color":[154,171,222],"!success_color":[154,171,222],"!active_border_color":[51,58,70],"!dark_text_color":[54,60,77],"!keybind_text_color":[197,197,197],"!ui_background_top_color":[0,0,0],"!juju_color":[255,255,255],"!ui_background_color":[42,47,59],"!background_color":[0,0,0],"!border_color":[24,25,24],"!accent_color":[154,171,222],"!inactive_text_color":[75,72,72],"!shadow_color":[154,171,222],"!active_text_color":[197,197,197],"!alert_color":[30,38,61],"!logo_color":[154,171,222],"!section_color":[6,6,6]}]],
 			},
 			["addons"] = {},
 			["configs"] = {},
