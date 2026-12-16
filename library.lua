@@ -559,7 +559,7 @@ do
 	)
 	pcall(function()
 		local params = Instance["new"]("GetTextBoundsParams")
-		params["Text"] = "A"
+		params["Text"] = "Medium"
 		params["Font"] = drawing_proxy["font_face"]
 		params["Size"] = 14
 		params["Width"] = 10000
@@ -6675,8 +6675,8 @@ do
 				if slider_fill_obj then
 					create_instance("UIGradient", {
 						["Color"] = ColorSequence.new({
-							ColorSequenceKeypoint.new(0, color3_fromrgb(160, 160, 160)),
-							ColorSequenceKeypoint.new(1, color3_fromrgb(160, 160, 160)),
+							ColorSequenceKeypoint.new(0, color3_fromrgb(135, 135, 135)),
+							ColorSequenceKeypoint.new(1, color3_fromrgb(170, 170, 170)),
 						}),
 						["Parent"] = slider_fill_obj,
 					})
