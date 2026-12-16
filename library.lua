@@ -1124,7 +1124,7 @@ do
 		local corner_clip = drawing_proxy["new"]("Square", {
 			["Parent"] = frame,
 			["Position"] = udim2_new(0, 0, 0, 0),
-			["Size"] = udim2_new(0, 240, 0, 200),
+			["Size"] = udim2_new(0, 260, 0, 220),
 			["Filled"] = true,
 			["Transparency"] = 0,
 			["ZIndex"] = 1,
@@ -1133,8 +1133,8 @@ do
 		local corner_clip_obj = type(corner_clip["object"]) == "table" and rawget(corner_clip["object"], "__OBJECT")
 		if corner_clip_obj then
 			local s = menu["ui_scale"] or 1
-			local blur_px = floor(80 * s + 0.5)
-			local spread_px = floor(14 * s + 0.5)
+			local blur_px = floor(90 * s + 0.5)
+			local spread_px = floor(18 * s + 0.5)
 			local mul = 0.9
 
 			local corner_canvas = create_instance("CanvasGroup", {
