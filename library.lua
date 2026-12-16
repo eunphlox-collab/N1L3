@@ -527,6 +527,7 @@ do
 	local set_active_tab = nil
 	local theme_section = nil
 	local close_context = nil
+	local close_colorpicker = nil
 	local menu_open = true
 	local menu_tick = clock()
 	local pop_menu = nil
@@ -2267,7 +2268,7 @@ do
 			for _, drawing in element["drawings"] do
 				tween(
 					drawing,
-						or _ == "checkmark" and (flags[element["toggle_flag"]] and half_transparency or hide_transparency)
+						_ == "checkmark" and (flags[element["toggle_flag"]] and half_transparency or hide_transparency)
 						or _ == "toggle_glow" and (raw_flags[element["toggle_flag"]] and { Transparency = 0.22 } or hide_transparency)
 						or _ == "slider_glow" and (raw_flags[element["slider_flag"]] > element["slider_min"] and { Transparency = 0.22 } or hide_transparency)
 						or _ == "colorpicker_transparency" and {
@@ -2761,7 +2762,7 @@ do
 		["Size"] = udim2_new(0, 0, 0, 15),
 		["Color"] = menu["colors"]["border"],
 		["Transparency"] = 0,
-		["Rounding"] = 4,
+		["Rounding"] = 2,
 		["Data"] = pixel_image_data,
 		["ZIndex"] = 1050,
 		["Visible"] = false,
@@ -2772,7 +2773,7 @@ do
 		["Position"] = udim2_new(0, 1, 0, 1),
 		["Size"] = udim2_new(1, -2, 1, -2),
 		["Color"] = menu["colors"]["background"],
-		["Rounding"] = 4,
+		["Rounding"] = 2,
 		["Data"] = pixel_image_data,
 		["Transparency"] = 0,
 		["ZIndex"] = 1051,
@@ -4049,7 +4050,7 @@ do
 		actives["colorpicker"] = element
 	end
 
-	local close_colorpicker = function()
+	close_colorpicker = function()
 		local position = colorpicker_border["real_position"]
 		tween(
 			colorpicker_border,
@@ -4934,7 +4935,7 @@ do
 							for _, drawing in element["drawings"] do
 								tween(
 									drawing,
-										or _ == "checkmark" and (flags[element["toggle_flag"]] and half_transparency or hide_transparency)
+										_ == "checkmark" and (flags[element["toggle_flag"]] and half_transparency or hide_transparency)
 										or _ == "toggle_glow" and (menu_open and raw_flags[element["toggle_flag"]] and { Transparency = 0.22 } or hide_transparency)
 										or _ == "slider_glow" and (menu_open and raw_flags[element["slider_flag"]] > element["slider_min"] and { Transparency = 0.22 } or hide_transparency)
 										or _ == "colorpicker_transparency" and (menu_open and {
@@ -5848,7 +5849,7 @@ do
 				or udim2_new(0.5, -5, size, y_position ~= 0 and -10 or 0),
 			["Color"] = menu["colors"]["border"],
 			["Transparency"] = 1,
-			["Rounding"] = 4,
+			["Rounding"] = 2,
 			["Data"] = pixel_image_data,
 			["ZIndex"] = 2,
 			["Visible"] = true,
@@ -5859,7 +5860,7 @@ do
 			["Size"] = udim2_new(1, -2, 1, -1),
 			["Color"] = menu["colors"]["section"],
 			["Transparency"] = 1,
-			["Rounding"] = 4,
+			["Rounding"] = 2,
 			["Data"] = pixel_image_data,
 			["ZIndex"] = 3,
 			["Visible"] = true,
@@ -8229,10 +8230,13 @@ do
 
 					if slider_fill then
 						slider_fill["Color"] = color
-
-						if raw_flags[element["slider_flag"]] > element["slider_min"] then
-							drawings["slider_line"]["Color"] = color
+						if drawings["slider_text"] then
+							drawings["slider_text"]["Color"] = color
 						end
+					end
+
+					if drawings["dropdown_arrow"] then
+						drawings["dropdown_arrow"]["Color"] = color
 					end
 
 					if checkmark then
@@ -9485,15 +9489,13 @@ do
 								for _, element in section["elements"] do
 									local drawings = element["drawings"]
 									local text = drawings["dropdown_text"]
-									local dropdown_arrow = drawings["dropdown_arrow"]
 									local button_text = drawings["button_text"]
 									local button_icon = drawings["button_icon"]
 									local textbox_text = drawings["textbox_text"]
 									local keybind_text = drawings["keybind_text"]
-									local slider_text = drawings["slider_text"]
 									local text2 = drawings["text2"]
 
-									if text then
+									if text and text["Text"] == "none" then
 										text["Color"] = color
 									end
 
@@ -9516,14 +9518,6 @@ do
 									if keybind_text then
 										keybind_text["Color"] = color
 									end
-
-									if dropdown_arrow then
-										dropdown_arrow["Color"] = color
-									end
-
-									if slider_text then
-										slider_text["Color"] = color
-									end
 								end
 							end
 						end
@@ -9533,24 +9527,18 @@ do
 						for _, element in settings["elements"] do
 							local drawings = element["drawings"]
 							local text = drawings["dropdown_text"]
-							local dropdown_arrow = drawings["dropdown_arrow"]
-							local slider_text = drawings["slider_text"]
 							local text2 = drawings["text2"]
 							local button_text = drawings["button_text"]
 							local button_icon = drawings["button_icon"]
 							local textbox_text = drawings["textbox_text"]
 							local keybind_text = drawings["keybind_text"]
 
-							if text then
+							if text and text["Text"] == "none" then
 								text["Color"] = color
 							end
 
 							if textbox_text then
 								textbox_text["Color"] = color
-							end
-
-							if dropdown_arrow then
-								dropdown_arrow["Color"] = color
 							end
 
 							if keybind_text then
@@ -9567,10 +9555,6 @@ do
 
 							if button_icon then
 								button_icon["Color"] = color
-							end
-
-							if slider_text then
-								slider_text["Color"] = color
 							end
 						end
 					end
@@ -9637,14 +9621,13 @@ do
 								for _, element in section["elements"] do
 									local toggle_flag = element["toggle_flag"]
 
-									if toggle_flag then
-										local dropdown_text = element["drawings"]["dropdown_text"]
-										if dropdown_text and dropdown_text["Text"] ~= "none" then
-											dropdown_text["Color"] = color
-									    end
-										if raw_flags[toggle_flag] then
-											element["drawings"]["text"]["Color"] = color
-										end
+									if toggle_flag and raw_flags[toggle_flag] then
+										element["drawings"]["text"]["Color"] = color
+									end
+
+									local dropdown_text = element["drawings"]["dropdown_text"]
+									if dropdown_text and dropdown_text["Text"] ~= "none" then
+										dropdown_text["Color"] = color
 									end
 								end
 							end
@@ -9655,14 +9638,13 @@ do
 						for _, element in settings["elements"] do
 							local toggle_flag = element["toggle_flag"]
 
-							if toggle_flag then
-								local dropdown_text = element["drawings"]["dropdown_text"]
-								if dropdown_text and dropdown_text["Text"] ~= "none" then
-									dropdown_text["Color"] = color
-								end
-								if raw_flags[toggle_flag] then
-									element["drawings"]["text"]["Color"] = color
-								end
+							if toggle_flag and raw_flags[toggle_flag] then
+								element["drawings"]["text"]["Color"] = color
+							end
+
+							local dropdown_text = element["drawings"]["dropdown_text"]
+							if dropdown_text and dropdown_text["Text"] ~= "none" then
+								dropdown_text["Color"] = color
 							end
 						end
 					end
@@ -9723,13 +9705,6 @@ do
 
 					for _, settings in menu["settings"] do
 						for _, element in settings["elements"] do
-							local drawings = element["drawings"]
-							local dropdown_arrow = drawings["dropdown_arrow"]
-
-							if dropdown_arrow then
-								dropdown_arrow["Color"] = color
-							end
-
 							local toggle_flag = element["toggle_flag"]
 
 							if not toggle_flag or not raw_flags[toggle_flag] then
