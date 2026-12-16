@@ -4097,7 +4097,7 @@ do
 					if not drag_frame["Visible"] then
 						drag_frame["Visible"] = true
 						tween(drag_frame, show_transparency, circular, out, 0.05)
-						tween(ui_state["drag_glow"], { Transparency = 0.28 }, circular, out, 0.05)
+						tween(ui_state["drag_glow"], { Transparency = 0.2 }, circular, out, 0.05)
 						tween(drag_logo, show_transparency, circular, out, 0.05)
 						tween(drag_inside, show_transparency, circular, out, 0.05)
 
@@ -4597,7 +4597,7 @@ do
 		inside["Visible"] = not a
 
 		tween(frame, transparency, exponential, out, 0.18)
-		tween(ui_state["frame_glow"], menu_open and { Transparency = 0.28 } or hide_transparency, exponential, out, 0.18)
+		tween(ui_state["frame_glow"], menu_open and { Transparency = 0.2 } or hide_transparency, exponential, out, 0.18)
 		tween(inside, transparency, exponential, out, 0.18)
 		if ui_state["corner_glow"] then
 			tween(
@@ -4875,7 +4875,7 @@ do
 		tween(right_side_cover, show_transparency, circular, out, 0.15)
 
 		if actives["old_tab"] then
-			tween(actives["old_tab"]["frame"], { ["tween_position"] = udim2_new(0, 10, 0, 54) }, circular, out, 0.15)
+			tween(actives["old_tab"]["frame"], { ["tween_position"] = udim2_new(0, 10, 0, 53) }, circular, out, 0.15)
 			tween(
 				actives["old_tab"]["text"],
 				{ ["Color"] = menu["colors"]["inactive_text"], ["tween_position"] = actives["old_tab"]["position"] },
@@ -4929,8 +4929,8 @@ do
 
 				local new_frame = tab["frame"]
 				new_frame["Visible"] = true
-				new_frame["Position"] = udim2_new(0, 10, 0, 54)
-				tween(new_frame, { ["tween_position"] = udim2_new(0, 10, 0, 44) }, circular, out, 0.15)
+				new_frame["Position"] = udim2_new(0, 10, 0, 53)
+				tween(new_frame, { ["tween_position"] = udim2_new(0, 10, 0, 43) }, circular, out, 0.15)
 				if tab["subtab_line_glow"] and tab["active_subtab"] then
 					tween(
 						tab["subtab_line_glow"],
@@ -5109,8 +5109,8 @@ do
 			}),
 			["frame"] = drawing_proxy["new"]("Square", {
 				["Parent"] = right_side,
-				["Position"] = udim2_new(0, 10, 0, 44),
-				["Size"] = udim2_new(1, -20, 1, -54),
+				["Position"] = udim2_new(0, 10, 0, 43),
+				["Size"] = udim2_new(1, -20, 1, -53),
 				["Filled"] = true,
 				["Transparency"] = 0,
 				["Visible"] = false,
