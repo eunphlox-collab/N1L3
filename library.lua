@@ -1085,7 +1085,7 @@ do
 				["AnchorPoint"] = vector2_new(0.5, 0),
 				["Position"] = udim2_new(0.5, 0, 0, floor(i * s + 0.5)),
 				["Size"] = udim2_new(0, rw, 0, row_h),
-				["BackgroundColor3"] = menu["colors"]["accent"],
+				["BackgroundColor3"] = menu["colors"]["dark_text"],
 				["BackgroundTransparency"] = 0,
 				["BorderSizePixel"] = 0,
 				["ZIndex"] = parent_obj["ZIndex"] + 1,
@@ -8170,10 +8170,6 @@ do
 								slider_fill["Color"] = color
 							end
 
-							if drawings["dropdown_arrow"] then
-								drawings["dropdown_arrow"]["Color"] = color
-							end
-
 							if checkmark then
 								checkmark["Color"] = color
 							end
@@ -8198,13 +8194,6 @@ do
 
 					if slider_fill then
 						slider_fill["Color"] = color
-						if drawings["slider_text"] then
-							drawings["slider_text"]["Color"] = color
-						end
-					end
-
-					if drawings["dropdown_arrow"] then
-						drawings["dropdown_arrow"]["Color"] = color
 					end
 						
 					if checkmark then
@@ -9448,7 +9437,10 @@ do
 						["color_flag"] = "!dark_text_color",
 					},
 				})["on_color_change"],
-				for name, group in menu["groups"] do
+				function(color)
+					menu["colors"]["dark_text"] = color
+
+					for name, group in menu["groups"] do
 						for name, tab in group["tabs"] do
 							for _, section in tab["sections"] do
 								for _, element in section["elements"] do
