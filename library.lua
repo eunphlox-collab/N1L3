@@ -1053,7 +1053,7 @@ do
 		local parent_obj = type(parent_proxy["object"]) == "table" and rawget(parent_proxy["object"], "__OBJECT")
 		if not parent_obj then
 			return drawing_proxy["new"]("Image", {
-				["Color"] = menu["colors"]["accent"],
+				["Color"] = menu["colors"]["dark_text"],
 				["Data"] = arrow_image_data,
 				["Size"] = udim2_new(0, 8, 0, 8),
 				["Position"] = udim2_new(1, -11, 0.5, -4),
@@ -1094,7 +1094,7 @@ do
 		end
 
 		local state = {
-			["Color"] = menu["colors"]["accent"],
+			["Color"] = menu["colors"]["dark_text"],
 			["Transparency"] = 1,
 		}
 
@@ -6637,7 +6637,7 @@ do
 					["Visible"] = true,
 				})
 				local slider_text = drawing_proxy["new"]("Text", {
-					["Color"] = menu["colors"]["accent"],
+					["Color"] = menu["colors"]["dark_text"],
 					["Text"] = "",
 					["Size"] = 12,
 					["Font"] = 1,
@@ -8168,9 +8168,6 @@ do
 
 							if slider_fill then
 								slider_fill["Color"] = color
-								if drawings["slider_text"] then
-									drawings["slider_text"]["Color"] = color
-								end
 							end
 
 							if drawings["dropdown_arrow"] then
@@ -9451,19 +9448,18 @@ do
 						["color_flag"] = "!dark_text_color",
 					},
 				})["on_color_change"],
-				function(color)
-					menu["colors"]["dark_text"] = color
-
-					for name, group in menu["groups"] do
+				for name, group in menu["groups"] do
 						for name, tab in group["tabs"] do
 							for _, section in tab["sections"] do
 								for _, element in section["elements"] do
 									local drawings = element["drawings"]
 									local text = drawings["dropdown_text"]
+									local dropdown_arrow = drawings["dropdown_arrow"]
 									local button_text = drawings["button_text"]
 									local button_icon = drawings["button_icon"]
 									local textbox_text = drawings["textbox_text"]
 									local keybind_text = drawings["keybind_text"]
+									local slider_text = drawings["slider_text"]
 									local text2 = drawings["text2"]
 
 									if text then
@@ -9489,6 +9485,14 @@ do
 									if keybind_text then
 										keybind_text["Color"] = color
 									end
+
+									if dropdown_arrow then
+										dropdown_arrow["Color"] = color
+									end
+
+									if slider_text then
+										slider_text["Color"] = color
+									end
 								end
 							end
 						end
@@ -9498,6 +9502,8 @@ do
 						for _, element in settings["elements"] do
 							local drawings = element["drawings"]
 							local text = drawings["dropdown_text"]
+							local dropdown_arrow = drawings["dropdown_arrow"]
+							local slider_text = drawings["slider_text"]
 							local text2 = drawings["text2"]
 							local button_text = drawings["button_text"]
 							local button_icon = drawings["button_icon"]
@@ -9510,6 +9516,10 @@ do
 
 							if textbox_text then
 								textbox_text["Color"] = color
+							end
+
+							if dropdown_arrow then
+								dropdown_arrow["Color"] = color
 							end
 
 							if keybind_text then
@@ -9526,6 +9536,10 @@ do
 
 							if button_icon then
 								button_icon["Color"] = color
+							end
+
+							if slider_text then
+								slider_text["Color"] = color
 							end
 						end
 					end
