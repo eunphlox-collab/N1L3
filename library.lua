@@ -4328,7 +4328,7 @@ do
 					if not drag_frame["Visible"] then
 						drag_frame["Visible"] = true
 						tween(drag_frame, show_transparency, circular, out, 0.05)
-						tween(ui_state["drag_glow"], { Transparency = 0.2 }, circular, out, 0.05)
+						tween(ui_state["drag_glow"], { Transparency = 0.23 }, circular, out, 0.05)
 						tween(drag_logo, show_transparency, circular, out, 0.05)
 						tween(drag_inside, show_transparency, circular, out, 0.05)
 
@@ -4828,7 +4828,7 @@ do
 		inside["Visible"] = not a
 
 		tween(frame, transparency, exponential, out, 0.18)
-		tween(ui_state["frame_glow"], menu_open and { Transparency = 0.2 } or hide_transparency, exponential, out, 0.18)
+		tween(ui_state["frame_glow"], menu_open and { Transparency = 0.23 } or hide_transparency, exponential, out, 0.18)
 		tween(inside, transparency, exponential, out, 0.18)
 		if ui_state["corner_glow"] then
 			tween(
