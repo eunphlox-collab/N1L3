@@ -6588,7 +6588,7 @@ do
 					["Size"] = udim2_new(1, 0, 0, 10),
 					["Color"] = menu["colors"]["border"],
 					["Transparency"] = 1,
-					["Rounding"] = 2,
+					["Rounding"] = 4,
 					["Data"] = pixel_image_data,
 					["ZIndex"] = zindex + 1,
 					["Visible"] = true,
@@ -6598,7 +6598,7 @@ do
 					["Position"] = udim2_new(0, 1, 0, 1),
 					["Size"] = udim2_new(1, -2, 1, -2),
 					["Color"] = menu["colors"]["background"],
-					["Rounding"] = 2,
+					["Rounding"] = 4,
 					["Data"] = pixel_image_data,
 					["Transparency"] = 1,
 					["ZIndex"] = zindex + 2,
@@ -6609,7 +6609,7 @@ do
 					["Position"] = udim2_new(0, 0, 0, 0),
 					["Size"] = udim2_new(0, 0, 1, 0),
 					["Color"] = menu["colors"]["accent"],
-					["Rounding"] = 2,
+					["Rounding"] = 4,
 					["Data"] = pixel_image_data,
 					["Transparency"] = 1,
 					["ZIndex"] = zindex + 3,
@@ -6619,8 +6619,8 @@ do
 				if slider_fill_obj then
 					create_instance("UIGradient", {
 						["Color"] = ColorSequence.new({
-							ColorSequenceKeypoint.new(0, color3_fromrgb(120, 120, 120)),
-							ColorSequenceKeypoint.new(1, color3_fromrgb(175, 175, 175)),
+							ColorSequenceKeypoint.new(0, color3_fromrgb(110, 110, 110)),
+							ColorSequenceKeypoint.new(1, color3_fromrgb(150, 150, 150)),
 						}),
 						["Parent"] = slider_fill_obj,
 					})
