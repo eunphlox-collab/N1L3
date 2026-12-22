@@ -5439,8 +5439,7 @@ do
 			local lx = (lp["X"] / (depth * tan_half * aspect) * 0.5 + 0.5) * vs["X"]
 			local ly = (0.5 - lp["Y"] / (depth * tan_half) * 0.5) * vs["Y"]
 			local abs_pos = viewport["AbsolutePosition"]
-			local inset = (target_gui and not target_gui["IgnoreGuiInset"]) and gui_service:GetGuiInset()
-				or vector2_new(0, 0)
+			local inset = gui_service:GetGuiInset()
 			return vector2_new(abs_pos["X"] + inset["X"] + lx, abs_pos["Y"] + inset["Y"] + ly),
 				true,
 				depth,
