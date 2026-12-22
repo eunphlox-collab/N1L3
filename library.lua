@@ -4266,6 +4266,36 @@ do
 			or actives["settings"] and click_connections[actives["settings"]["inside"]]
 			or nil
 
+		if not connections and ui_state["esp_previews"] then
+			local previews = ui_state["esp_previews"]
+			for i = #previews, 1, -1 do
+				local p = previews[i]
+				if p["visible"] and p["border"] and p["border"]["is_rendering"] then
+					local p_pos = p["border"]["real_position"]
+					local p_size = p["border"]["real_size"]
+					if
+						mouse_position_x > p_pos["X"]
+						and mouse_position_x < p_pos["X"] + p_size["X"]
+						and mouse_position_y > p_pos["Y"]
+						and mouse_position_y < p_pos["Y"] + p_size["Y"]
+					then
+						local start_pos = p_pos
+						p["dragged"] = true
+						moving = create_connection(mouse["Move"], function()
+							local cur = get_mouse_location(user_input_service)
+							p["border"]["Position"] = udim2_new(
+								0,
+								start_pos["X"] - (mouse_position_x - cur["X"]),
+								0,
+								start_pos["Y"] - (mouse_position_y - cur["Y"])
+							)
+						end)
+						return
+					end
+				end
+			end
+		end
+
 		if
 			connections
 			or (
@@ -4354,6 +4384,9 @@ do
 					then
 						drag_frame["Position"] = new_position
 						menu_position = new_position
+						if ui_state["sync_esp_preview_positions"] then
+							ui_state["sync_esp_preview_positions"]()
+						end
 					end
 				end)
 			else
@@ -4928,6 +4961,10 @@ do
 			end
 		end
 
+		if ui_state["update_esp_previews"] then
+			ui_state["update_esp_previews"](a)
+		end
+
 		local old_tick = clock()
 		menu_tick = old_tick
 
@@ -5094,6 +5131,877 @@ do
 
 	-- > ( other )
 
+    ui_state["esp_previews"] = {}
+
+	ui_state["sync_esp_preview_positions"] = function()
+		local list = ui_state["esp_previews"]
+		for i = 1, #list do
+			local p = list[i]
+			if not p["dragged"] and p["border"] then
+				p["border"]["Position"] = udim2_new(
+					0,
+					menu_position["X"]["Offset"] + frame["Size"]["X"] + 10,
+					0,
+					menu_position["Y"]["Offset"] + 8
+				)
+			end
+		end
+	end
+
+	ui_state["update_esp_previews"] = function(instant)
+		local list = ui_state["esp_previews"]
+		for i = 1, #list do
+			local p = list[i]
+			local should_show = menu_open and actives["tab"] == p["tab"] and p["tab"]["active_subtab"] == p["subtab"]
+			if should_show ~= p["visible"] or instant then
+				p["visible"] = should_show
+				if should_show then
+					if not p["dragged"] then
+						p["border"]["Position"] = udim2_new(
+							0,
+							menu_position["X"]["Offset"] + frame["Size"]["X"] + 10,
+							0,
+							menu_position["Y"]["Offset"] + 8
+						)
+					end
+					p["border"]["Visible"] = true
+					if p["viewport"] then
+						p["viewport"]["Visible"] = true
+					end
+					if p["overlay"] then
+						p["overlay"]["Visible"] = true
+					end
+					if instant then
+						p["border"]["Transparency"] = 1
+						p["inside"]["Transparency"] = 1
+						p["line"]["Transparency"] = 0.5
+						p["line_two"]["Transparency"] = 0.5
+						p["label"]["Transparency"] = 0.5
+						p["glow"]["Transparency"] = 0.2
+						if p["viewport"] then
+							p["viewport"]["ImageTransparency"] = 0
+						end
+					else
+						tween(p["border"], show_transparency, exponential, out, 0.18)
+						tween(p["inside"], show_transparency, exponential, out, 0.18)
+						tween(p["line"], half_transparency, exponential, out, 0.18)
+						tween(p["line_two"], half_transparency, exponential, out, 0.18)
+						tween(p["label"], half_transparency, exponential, out, 0.18)
+						tween(p["glow"], { Transparency = 0.2 }, exponential, out, 0.18)
+						if p["viewport"] then
+							tween(p["viewport"], { ImageTransparency = 0 }, exponential, out, 0.18)
+						end
+					end
+				else
+					if p["overlay"] then
+						p["overlay"]["Visible"] = false
+					end
+					if instant then
+						p["border"]["Transparency"] = 0
+						p["inside"]["Transparency"] = 0
+						p["line"]["Transparency"] = 0
+						p["line_two"]["Transparency"] = 0
+						p["label"]["Transparency"] = 0
+						p["glow"]["Transparency"] = 0
+						if p["viewport"] then
+							p["viewport"]["ImageTransparency"] = 1
+							p["viewport"]["Visible"] = false
+						end
+						p["border"]["Visible"] = false
+					else
+						tween(p["border"], hide_transparency, exponential, out, 0.18)
+						tween(p["inside"], hide_transparency, exponential, out, 0.18)
+						tween(p["line"], hide_transparency, exponential, out, 0.18)
+						tween(p["line_two"], hide_transparency, exponential, out, 0.18)
+						tween(p["label"], hide_transparency, exponential, out, 0.18)
+						tween(p["glow"], hide_transparency, exponential, out, 0.18)
+						if p["viewport"] then
+							tween(p["viewport"], { ImageTransparency = 1 }, exponential, out, 0.18)
+						end
+						delay(0.18, function()
+							if not p["visible"] and p["border"] then
+								p["border"]["Visible"] = false
+								if p["viewport"] then
+									p["viewport"]["Visible"] = false
+								end
+							end
+						end)
+					end
+				end
+			end
+		end
+	end
+
+	ui_state["create_esp_preview"] = function(tab, subtab, options)
+		options = options or {}
+		local title = options["title"] or "esp preview"
+		local width = options["width"] or 220
+		local height = options["height"] or 310
+		local s = menu["ui_scale"] or 1
+
+		local preview_border = drawing_proxy["new"]("Image", {
+			["Position"] = udim2_new(
+				0,
+				menu_position["X"]["Offset"] + frame["Size"]["X"] + 10,
+				0,
+				menu_position["Y"]["Offset"] + 8
+			),
+			["Size"] = udim2_new(0, width, 0, height),
+			["Color"] = menu["colors"]["border"],
+			["Transparency"] = 0,
+			["Rounding"] = 4,
+			["Data"] = pixel_image_data,
+			["ZIndex"] = 50,
+			["Visible"] = false,
+		})
+
+		local preview_glow = drawing_proxy["new"]("Image", {
+			["Parent"] = preview_border,
+			["Data"] = shadow_image_data,
+			["Rounding"] = 0,
+			["Color"] = menu["colors"]["accent"],
+			["Transparency"] = 0,
+			["Position"] = udim2_new(0, -24, 0, -20),
+			["Size"] = udim2_new(1, 48, 1, 40),
+			["ZIndex"] = 49,
+			["Visible"] = true,
+		})
+
+		local preview_inside = drawing_proxy["new"]("Image", {
+			["Parent"] = preview_border,
+			["Position"] = udim2_new(0, 1, 0, 0),
+			["Size"] = udim2_new(1, -2, 1, -1),
+			["Color"] = menu["colors"]["section"],
+			["Transparency"] = 0,
+			["Rounding"] = 4,
+			["Data"] = pixel_image_data,
+			["ZIndex"] = 51,
+			["Visible"] = true,
+		})
+
+		local preview_line = drawing_proxy["new"]("Square", {
+			["Parent"] = preview_inside,
+			["Size"] = udim2_new(0, 9, 0, 1),
+			["Position"] = udim2_new(0, 1, 0, 0),
+			["Color"] = menu["colors"]["accent"],
+			["Transparency"] = 0,
+			["Filled"] = true,
+			["ZIndex"] = 52,
+			["Visible"] = true,
+		})
+
+		local preview_label = drawing_proxy["new"]("Text", {
+			["Color"] = menu["colors"]["accent"],
+			["Transparency"] = 0,
+			["Text"] = title,
+			["Parent"] = preview_inside,
+			["Position"] = udim2_new(0, 15, 0, -8),
+			["Size"] = 12,
+			["Font"] = 1,
+			["ZIndex"] = 52,
+			["Visible"] = true,
+		})
+
+		local text_bounds = preview_label["TextBounds"]["X"] + 20
+		local preview_line_two = drawing_proxy["new"]("Square", {
+			["Parent"] = preview_inside,
+			["Position"] = udim2_new(0, text_bounds, 0, 0),
+			["Size"] = udim2_new(1, -(text_bounds + 1), 0, 1),
+			["Color"] = menu["colors"]["accent"],
+			["Filled"] = true,
+			["Transparency"] = 0,
+			["ZIndex"] = 52,
+			["Visible"] = true,
+		})
+
+		local inside_obj = type(preview_inside["object"]) == "table" and rawget(preview_inside["object"], "__OBJECT")
+		local viewport, world, cam, overlay = nil, nil, nil, nil
+		local base_z = inside_obj and inside_obj["ZIndex"] or 71
+
+		if inside_obj then
+			viewport = create_instance("ViewportFrame", {
+				["Position"] = udim2_new(0, floor(6 * s + 0.5), 0, floor(10 * s + 0.5)),
+				["Size"] = udim2_new(1, -floor(12 * s + 0.5), 1, -floor(16 * s + 0.5)),
+				["BackgroundTransparency"] = 1,
+				["BorderSizePixel"] = 0,
+				["ImageTransparency"] = 1,
+				["Ambient"] = color3_fromrgb(205, 205, 205),
+				["LightColor"] = color3_fromrgb(255, 255, 255),
+				["LightDirection"] = Vector3["new"](-1, -1, -1),
+				["ZIndex"] = base_z + 1,
+				["Visible"] = false,
+				["Parent"] = inside_obj,
+			})
+			world = create_instance("WorldModel", {
+				["Parent"] = viewport,
+			})
+			cam = create_instance("Camera", {
+				["FieldOfView"] = 40,
+				["CFrame"] = CFrame["new"](0, 0, 8),
+				["Parent"] = viewport,
+			})
+			viewport["CurrentCamera"] = cam
+
+			overlay = create_instance("Frame", {
+				["Position"] = viewport["Position"],
+				["Size"] = viewport["Size"],
+				["BackgroundTransparency"] = 1,
+				["BorderSizePixel"] = 0,
+				["ClipsDescendants"] = true,
+				["ZIndex"] = base_z + 2,
+				["Visible"] = false,
+				["Parent"] = inside_obj,
+			})
+		end
+
+		local cfg = {
+			["box"] = false,
+			["box_type"] = "full",
+			["box_color"] = color3_fromrgb(255, 255, 255),
+			["box_outline"] = true,
+			["box_fill"] = false,
+			["box_fill_color"] = color3_fromrgb(255, 255, 255),
+			["box_fill_transparency"] = 0.8,
+			["name"] = false,
+			["name_text"] = local_player and local_player["Name"] or "player",
+			["name_color"] = color3_fromrgb(255, 255, 255),
+			["healthbar"] = false,
+			["health"] = 85,
+			["health_color"] = color3_fromrgb(110, 255, 130),
+			["health_text"] = false,
+			["distance"] = false,
+			["distance_text"] = "42 studs",
+			["distance_color"] = color3_fromrgb(210, 210, 210),
+			["weapon"] = false,
+			["weapon_text"] = "weapon",
+			["weapon_color"] = color3_fromrgb(210, 210, 210),
+			["flags"] = false,
+			["flags_list"] = {},
+			["flags_color"] = menu["colors"]["accent"],
+			["chams"] = false,
+			["chams_color"] = menu["colors"]["accent"],
+			["chams_transparency"] = 0.35,
+			["chams_material"] = Enum["Material"]["ForceField"],
+			["tracer"] = false,
+			["tracer_color"] = color3_fromrgb(255, 255, 255),
+			["tracer_origin"] = "bottom",
+			["rotation_speed"] = options["rotation_speed"] or 0.65,
+			["auto_rotate"] = options["auto_rotate"] == nil and true or options["auto_rotate"],
+		}
+
+		local esp_ui = {}
+		if overlay then
+			local txt_size = math["max"](10, floor(11 * s + 0.5))
+
+			esp_ui["box_fill"] = create_instance("Frame", {
+				["BackgroundColor3"] = cfg["box_fill_color"],
+				["BackgroundTransparency"] = cfg["box_fill_transparency"],
+				["BorderSizePixel"] = 0,
+				["ZIndex"] = base_z + 2,
+				["Visible"] = false,
+				["Parent"] = overlay,
+			})
+
+			esp_ui["box_outer"] = create_instance("Frame", {
+				["BackgroundTransparency"] = 1,
+				["BorderSizePixel"] = 0,
+				["ZIndex"] = base_z + 3,
+				["Visible"] = false,
+				["Parent"] = overlay,
+			})
+			esp_ui["box_outer_stroke"] = create_instance("UIStroke", {
+				["Color"] = color3_fromrgb(0, 0, 0),
+				["Thickness"] = 3,
+				["ApplyStrokeMode"] = Enum["ApplyStrokeMode"]["Border"],
+				["Parent"] = esp_ui["box_outer"],
+			})
+
+			esp_ui["box_main"] = create_instance("Frame", {
+				["BackgroundTransparency"] = 1,
+				["BorderSizePixel"] = 0,
+				["ZIndex"] = base_z + 4,
+				["Visible"] = false,
+				["Parent"] = overlay,
+			})
+			esp_ui["box_stroke"] = create_instance("UIStroke", {
+				["Color"] = cfg["box_color"],
+				["Thickness"] = 1,
+				["ApplyStrokeMode"] = Enum["ApplyStrokeMode"]["Border"],
+				["Parent"] = esp_ui["box_main"],
+			})
+
+			esp_ui["corners"] = {}
+			esp_ui["corner_strokes"] = {}
+			for i = 1, 8 do
+				local c = create_instance("Frame", {
+					["BackgroundColor3"] = cfg["box_color"],
+					["BorderSizePixel"] = 0,
+					["ZIndex"] = base_z + 4,
+					["Visible"] = false,
+					["Parent"] = overlay,
+				})
+				esp_ui["corners"][i] = c
+				esp_ui["corner_strokes"][i] = create_instance("UIStroke", {
+					["Color"] = color3_fromrgb(0, 0, 0),
+					["Thickness"] = 1,
+					["ApplyStrokeMode"] = Enum["ApplyStrokeMode"]["Border"],
+					["Parent"] = c,
+				})
+			end
+
+			esp_ui["hp_bg"] = create_instance("Frame", {
+				["BackgroundColor3"] = color3_fromrgb(12, 12, 12),
+				["BorderSizePixel"] = 0,
+				["ZIndex"] = base_z + 3,
+				["Visible"] = false,
+				["Parent"] = overlay,
+			})
+			create_instance("UIStroke", {
+				["Color"] = color3_fromrgb(0, 0, 0),
+				["Thickness"] = 1,
+				["ApplyStrokeMode"] = Enum["ApplyStrokeMode"]["Border"],
+				["Parent"] = esp_ui["hp_bg"],
+			})
+			esp_ui["hp_fill"] = create_instance("Frame", {
+				["BackgroundColor3"] = cfg["health_color"],
+				["BorderSizePixel"] = 0,
+				["ZIndex"] = base_z + 4,
+				["Parent"] = esp_ui["hp_bg"],
+			})
+
+			esp_ui["hp_text"] = create_instance("TextLabel", {
+				["BackgroundTransparency"] = 1,
+				["TextColor3"] = color3_fromrgb(255, 255, 255),
+				["TextStrokeColor3"] = color3_fromrgb(0, 0, 0),
+				["TextStrokeTransparency"] = 0.25,
+				["Font"] = Enum["Font"]["SourceSansBold"],
+				["TextSize"] = math["max"](9, txt_size - 1),
+				["TextXAlignment"] = Enum["TextXAlignment"]["Right"],
+				["Size"] = udim2_new(0, 30, 0, 12),
+				["ZIndex"] = base_z + 5,
+				["Visible"] = false,
+				["Parent"] = overlay,
+			})
+
+			esp_ui["name"] = create_instance("TextLabel", {
+				["BackgroundTransparency"] = 1,
+				["TextColor3"] = cfg["name_color"],
+				["TextStrokeColor3"] = color3_fromrgb(0, 0, 0),
+				["TextStrokeTransparency"] = 0.2,
+				["Font"] = Enum["Font"]["SourceSansBold"],
+				["TextSize"] = txt_size,
+				["TextXAlignment"] = Enum["TextXAlignment"]["Center"],
+				["Size"] = udim2_new(0, 180, 0, 14),
+				["ZIndex"] = base_z + 5,
+				["Visible"] = false,
+				["Parent"] = overlay,
+			})
+
+			esp_ui["weapon"] = create_instance("TextLabel", {
+				["BackgroundTransparency"] = 1,
+				["TextColor3"] = cfg["weapon_color"],
+				["TextStrokeColor3"] = color3_fromrgb(0, 0, 0),
+				["TextStrokeTransparency"] = 0.2,
+				["Font"] = Enum["Font"]["SourceSansBold"],
+				["TextSize"] = txt_size,
+				["TextXAlignment"] = Enum["TextXAlignment"]["Center"],
+				["Size"] = udim2_new(0, 180, 0, 14),
+				["ZIndex"] = base_z + 5,
+				["Visible"] = false,
+				["Parent"] = overlay,
+			})
+
+			esp_ui["distance"] = create_instance("TextLabel", {
+				["BackgroundTransparency"] = 1,
+				["TextColor3"] = cfg["distance_color"],
+				["TextStrokeColor3"] = color3_fromrgb(0, 0, 0),
+				["TextStrokeTransparency"] = 0.2,
+				["Font"] = Enum["Font"]["SourceSansBold"],
+				["TextSize"] = txt_size,
+				["TextXAlignment"] = Enum["TextXAlignment"]["Center"],
+				["Size"] = udim2_new(0, 180, 0, 14),
+				["ZIndex"] = base_z + 5,
+				["Visible"] = false,
+				["Parent"] = overlay,
+			})
+
+			esp_ui["flags"] = create_instance("TextLabel", {
+				["BackgroundTransparency"] = 1,
+				["TextColor3"] = cfg["flags_color"],
+				["TextStrokeColor3"] = color3_fromrgb(0, 0, 0),
+				["TextStrokeTransparency"] = 0.2,
+				["Font"] = Enum["Font"]["SourceSansBold"],
+				["TextSize"] = math["max"](9, txt_size - 1),
+				["TextXAlignment"] = Enum["TextXAlignment"]["Left"],
+				["TextYAlignment"] = Enum["TextYAlignment"]["Top"],
+				["Size"] = udim2_new(0, 90, 0, 100),
+				["ZIndex"] = base_z + 5,
+				["Visible"] = false,
+				["Parent"] = overlay,
+			})
+
+			esp_ui["tracer"] = create_instance("Frame", {
+				["AnchorPoint"] = vector2_new(0.5, 0.5),
+				["BackgroundColor3"] = cfg["tracer_color"],
+				["BorderSizePixel"] = 0,
+				["ZIndex"] = base_z + 3,
+				["Visible"] = false,
+				["Parent"] = overlay,
+			})
+		end
+
+		local orig_parts = {}
+		local orig_clothes = {}
+		local render_callbacks = {}
+		local preview = {
+			["tab"] = tab,
+			["subtab"] = subtab,
+			["border"] = preview_border,
+			["inside"] = preview_inside,
+			["line"] = preview_line,
+			["line_two"] = preview_line_two,
+			["label"] = preview_label,
+			["glow"] = preview_glow,
+			["viewport"] = viewport,
+			["world"] = world,
+			["camera"] = cam,
+			["overlay"] = overlay,
+			["config"] = cfg,
+			["character"] = nil,
+			["base_pivot"] = CFrame["new"](0, 0, 0),
+			["box_size"] = Vector3["new"](4, 5.5, 2),
+			["angle"] = math["pi"],
+			["visible"] = false,
+			["dragged"] = false,
+			["bounds"] = { ["x"] = 0, ["y"] = 0, ["w"] = 0, ["h"] = 0, ["cx"] = 0, ["cy"] = 0 },
+		}
+
+		local function apply_chams()
+			local char = preview["character"]
+			if not char then
+				return
+			end
+			if cfg["chams"] then
+				for i = 1, #orig_clothes do
+					orig_clothes[i]["Parent"] = nil
+				end
+				for i = 1, #orig_parts do
+					local info = orig_parts[i]
+					local part = info["part"]
+					if part and part["Parent"] then
+						part["Color"] = cfg["chams_color"]
+						part["Material"] = cfg["chams_material"]
+						part["Transparency"] = cfg["chams_transparency"]
+						if info["texture"] ~= nil then
+							part["TextureID"] = ""
+						end
+					end
+				end
+			else
+				for i = 1, #orig_clothes do
+					orig_clothes[i]["Parent"] = char
+				end
+				for i = 1, #orig_parts do
+					local info = orig_parts[i]
+					local part = info["part"]
+					if part and part["Parent"] then
+						part["Color"] = info["color"]
+						part["Material"] = info["material"]
+						part["Transparency"] = info["transparency"]
+						if info["texture"] ~= nil then
+							part["TextureID"] = info["texture"]
+						end
+					end
+				end
+			end
+		end
+
+		local function world_to_preview(pos3d)
+			if not viewport or not cam then
+				return 0, 0, false
+			end
+			local vs = viewport["AbsoluteSize"]
+			if vs["X"] <= 1 or vs["Y"] <= 1 then
+				return 0, 0, false
+			end
+			local lp = cam["CFrame"]:PointToObjectSpace(pos3d)
+			local depth = -lp["Z"]
+			if depth <= 0.01 then
+				return 0, 0, false
+			end
+			local tan_half = math["tan"](math["rad"](cam["FieldOfView"]) * 0.5)
+			local aspect = vs["X"] / vs["Y"]
+			local ndc_x = lp["X"] / (depth * tan_half * aspect)
+			local ndc_y = lp["Y"] / (depth * tan_half)
+			return (ndc_x * 0.5 + 0.5) * vs["X"], (0.5 - ndc_y * 0.5) * vs["Y"], true
+		end
+
+		local function load_character()
+			for i = 1, #orig_clothes do
+				if orig_clothes[i] and orig_clothes[i]["Parent"] == nil then
+					orig_clothes[i]:Destroy()
+				end
+			end
+			table.clear(orig_clothes)
+			table.clear(orig_parts)
+			if preview["character"] then
+				preview["character"]:Destroy()
+				preview["character"] = nil
+			end
+			if not world then
+				return
+			end
+
+			local source = local_player["Character"]
+			local clone = nil
+			if source then
+				local old_arch = source["Archivable"]
+				source["Archivable"] = true
+				local ok, res = pcall(function()
+					return source:Clone()
+				end)
+				source["Archivable"] = old_arch
+				if ok and res then
+					clone = res
+				end
+			end
+			if not clone then
+				local ok, res = pcall(function()
+					return players_service:CreateHumanoidModelFromUserId(local_player["UserId"])
+				end)
+				if ok and res then
+					clone = res
+				end
+			end
+			if not clone then
+				return
+			end
+
+			for _, d in clone:GetDescendants() do
+				if
+					d:IsA("BaseScript")
+					or d:IsA("Sound")
+					or d:IsA("ForceField")
+					or d:IsA("BillboardGui")
+					or d:IsA("Highlight")
+				then
+					d:Destroy()
+				elseif d:IsA("Humanoid") then
+					d["DisplayDistanceType"] = Enum["HumanoidDisplayDistanceType"]["None"]
+					d["HealthDisplayType"] = Enum["HumanoidHealthDisplayType"]["AlwaysOff"]
+				elseif d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") then
+					orig_clothes[#orig_clothes + 1] = d
+				elseif d:IsA("BasePart") then
+					d["Anchored"] = true
+					d["CanCollide"] = false
+					if d["Name"] ~= "HumanoidRootPart" then
+						orig_parts[#orig_parts + 1] = {
+							["part"] = d,
+							["color"] = d["Color"],
+							["material"] = d["Material"],
+							["transparency"] = d["Transparency"],
+							["texture"] = d:IsA("MeshPart") and d["TextureID"] or nil,
+						}
+					end
+				end
+			end
+
+			clone["Parent"] = world
+			clone:PivotTo(CFrame["new"](0, 0, 0))
+			local box_cf, box_size = clone:GetBoundingBox()
+			local base_pivot = CFrame["new"](-box_cf["Position"]) * clone:GetPivot()
+			clone:PivotTo(CFrame["Angles"](0, preview["angle"], 0) * base_pivot)
+
+			preview["character"] = clone
+			preview["base_pivot"] = base_pivot
+			preview["box_size"] = box_size
+			apply_chams()
+		end
+
+		local function update_esp_overlay()
+			if not overlay or not viewport or not cam then
+				return
+			end
+			local vs = viewport["AbsoluteSize"]
+			if vs["X"] <= 1 or vs["Y"] <= 1 then
+				return
+			end
+
+			local bs = preview["box_size"]
+			local tan_half = math["tan"](math["rad"](cam["FieldOfView"]) * 0.5)
+			local aspect = vs["X"] / vs["Y"]
+			local dist_y = (bs["Y"] / 0.58 * 0.5) / tan_half
+			local dist_x = (math["max"](bs["X"], bs["Z"]) / 0.62 * 0.5) / (tan_half * aspect)
+			cam["CFrame"] = CFrame["new"](0, 0, math["max"](dist_y, dist_x, 6.5))
+
+			local hw = math["min"](bs["X"], 4.2) * 0.5
+			local hh = bs["Y"] * 0.5
+			local hd = math["min"](bs["Z"], 2.8) * 0.5
+			local rot_cf = CFrame["Angles"](0, preview["angle"], 0)
+
+			local min_x, min_y = math["huge"], math["huge"]
+			local max_x, max_y = -math["huge"], -math["huge"]
+			for sx = -1, 1, 2 do
+				for sy = -1, 1, 2 do
+					for sz = -1, 1, 2 do
+						local px, py, ok = world_to_preview(rot_cf:PointToWorldSpace(Vector3["new"](sx * hw, sy * hh, sz * hd)))
+						if ok then
+							if px < min_x then min_x = px end
+							if py < min_y then min_y = py end
+							if px > max_x then max_x = px end
+							if py > max_y then max_y = py end
+						end
+					end
+				end
+			end
+
+			if min_x == math["huge"] then
+				return
+			end
+
+			local bw = math["max"](1, floor(max_x - min_x + 0.5))
+			local bh = math["max"](1, floor(max_y - min_y + 0.5))
+			min_x = floor(min_x + 0.5)
+			min_y = floor(min_y + 0.5)
+			local cx = floor(min_x + bw * 0.5 + 0.5)
+			local cy = floor(min_y + bh * 0.5 + 0.5)
+
+			preview["bounds"]["x"] = min_x
+			preview["bounds"]["y"] = min_y
+			preview["bounds"]["w"] = bw
+			preview["bounds"]["h"] = bh
+			preview["bounds"]["cx"] = cx
+			preview["bounds"]["cy"] = cy
+
+			esp_ui["box_fill"]["Visible"] = cfg["box"] and cfg["box_fill"]
+			if esp_ui["box_fill"]["Visible"] then
+				esp_ui["box_fill"]["Position"] = udim2_new(0, min_x, 0, min_y)
+				esp_ui["box_fill"]["Size"] = udim2_new(0, bw, 0, bh)
+				esp_ui["box_fill"]["BackgroundColor3"] = cfg["box_fill_color"]
+				esp_ui["box_fill"]["BackgroundTransparency"] = cfg["box_fill_transparency"]
+			end
+
+			local is_corner = cfg["box"] and cfg["box_type"] == "corner"
+			local is_full = cfg["box"] and not is_corner
+
+			esp_ui["box_main"]["Visible"] = is_full
+			esp_ui["box_outer"]["Visible"] = is_full and cfg["box_outline"]
+			if is_full then
+				esp_ui["box_main"]["Position"] = udim2_new(0, min_x, 0, min_y)
+				esp_ui["box_main"]["Size"] = udim2_new(0, bw, 0, bh)
+				esp_ui["box_stroke"]["Color"] = cfg["box_color"]
+				esp_ui["box_outer"]["Position"] = udim2_new(0, min_x, 0, min_y)
+				esp_ui["box_outer"]["Size"] = udim2_new(0, bw, 0, bh)
+			end
+
+			local clx = clamp(floor(bw * 0.28), 6, 22)
+			local cly = clamp(floor(bh * 0.22), 6, 22)
+			local c_defs = {
+				{ min_x, min_y, clx, 1 },
+				{ min_x, min_y, 1, cly },
+				{ min_x + bw - clx, min_y, clx, 1 },
+				{ min_x + bw - 1, min_y, 1, cly },
+				{ min_x, min_y + bh - 1, clx, 1 },
+				{ min_x, min_y + bh - cly, 1, cly },
+				{ min_x + bw - clx, min_y + bh - 1, clx, 1 },
+				{ min_x + bw - 1, min_y + bh - cly, 1, cly },
+			}
+			for i = 1, 8 do
+				local f = esp_ui["corners"][i]
+				f["Visible"] = is_corner
+				if is_corner then
+					local d = c_defs[i]
+					f["Position"] = udim2_new(0, d[1], 0, d[2])
+					f["Size"] = udim2_new(0, d[3], 0, d[4])
+					f["BackgroundColor3"] = cfg["box_color"]
+					esp_ui["corner_strokes"][i]["Enabled"] = cfg["box_outline"]
+				end
+			end
+
+			esp_ui["hp_bg"]["Visible"] = cfg["healthbar"]
+			esp_ui["hp_text"]["Visible"] = cfg["healthbar"] and cfg["health_text"]
+			if cfg["healthbar"] then
+				local pct = clamp(cfg["health"] / 100, 0, 1)
+				local fill_h = math["max"](1, floor(bh * pct + 0.5))
+				esp_ui["hp_bg"]["Position"] = udim2_new(0, min_x - 6, 0, min_y)
+				esp_ui["hp_bg"]["Size"] = udim2_new(0, 2, 0, bh)
+				esp_ui["hp_fill"]["Position"] = udim2_new(0, 0, 0, bh - fill_h)
+				esp_ui["hp_fill"]["Size"] = udim2_new(1, 0, 0, fill_h)
+				esp_ui["hp_fill"]["BackgroundColor3"] = cfg["health_color"]
+				if cfg["health_text"] then
+					esp_ui["hp_text"]["Text"] = tostring(floor(cfg["health"] + 0.5))
+					esp_ui["hp_text"]["Position"] = udim2_new(0, min_x - 39, 0, min_y + bh - fill_h - 5)
+				end
+			end
+
+			esp_ui["name"]["Visible"] = cfg["name"]
+			if cfg["name"] then
+				esp_ui["name"]["Text"] = cfg["name_text"]
+				esp_ui["name"]["TextColor3"] = cfg["name_color"]
+				esp_ui["name"]["Position"] = udim2_new(0, cx - 90, 0, min_y - 16)
+			end
+
+			local bottom_y = min_y + bh + 2
+			esp_ui["weapon"]["Visible"] = cfg["weapon"]
+			if cfg["weapon"] then
+				esp_ui["weapon"]["Text"] = cfg["weapon_text"]
+				esp_ui["weapon"]["TextColor3"] = cfg["weapon_color"]
+				esp_ui["weapon"]["Position"] = udim2_new(0, cx - 90, 0, bottom_y)
+				bottom_y += 12
+			end
+
+			esp_ui["distance"]["Visible"] = cfg["distance"]
+			if cfg["distance"] then
+				esp_ui["distance"]["Text"] = cfg["distance_text"]
+				esp_ui["distance"]["TextColor3"] = cfg["distance_color"]
+				esp_ui["distance"]["Position"] = udim2_new(0, cx - 90, 0, bottom_y)
+			end
+
+			esp_ui["flags"]["Visible"] = cfg["flags"] and #cfg["flags_list"] > 0
+			if esp_ui["flags"]["Visible"] then
+				esp_ui["flags"]["Text"] = table.concat(cfg["flags_list"], "\n")
+				esp_ui["flags"]["TextColor3"] = cfg["flags_color"]
+				esp_ui["flags"]["Position"] = udim2_new(0, min_x + bw + 5, 0, min_y)
+			end
+
+			esp_ui["tracer"]["Visible"] = cfg["tracer"]
+			if cfg["tracer"] then
+				local ox = vs["X"] * 0.5
+				local oy = cfg["tracer_origin"] == "top" and 0 or (cfg["tracer_origin"] == "center" and vs["Y"] * 0.5 or vs["Y"])
+				local tx, ty = cx, min_y + bh
+				local dx, dy = tx - ox, ty - oy
+				esp_ui["tracer"]["BackgroundColor3"] = cfg["tracer_color"]
+				esp_ui["tracer"]["Position"] = udim2_new(0, (ox + tx) * 0.5, 0, (oy + ty) * 0.5)
+				esp_ui["tracer"]["Size"] = udim2_new(0, sqrt(dx * dx + dy * dy), 0, 1)
+				esp_ui["tracer"]["Rotation"] = math["deg"](math["atan2"](dy, dx))
+			end
+		end
+
+		function preview:set(key, value)
+			cfg[key] = value
+			if key == "chams" or key == "chams_color" or key == "chams_transparency" or key == "chams_material" then
+				apply_chams()
+			end
+			return self
+		end
+
+		function preview:update(tbl)
+			local chams_dirty = false
+			for k, v in tbl do
+				cfg[k] = v
+				if k == "chams" or k == "chams_color" or k == "chams_transparency" or k == "chams_material" then
+					chams_dirty = true
+				end
+			end
+			if chams_dirty then
+				apply_chams()
+			end
+			return self
+		end
+
+		function preview:world_to_preview(pos3d)
+			return world_to_preview(pos3d)
+		end
+
+		function preview:get_bounds()
+			local b = self["bounds"]
+			return b["x"], b["y"], b["w"], b["h"]
+		end
+
+		function preview:on_render(callback)
+			render_callbacks[#render_callbacks + 1] = callback
+			return function()
+				for i = 1, #render_callbacks do
+					if render_callbacks[i] == callback then
+						remove(render_callbacks, i)
+						break
+					end
+				end
+			end
+		end
+
+		function preview:refresh_character()
+			load_character()
+			return self
+		end
+
+		function preview:reset_position()
+			self["dragged"] = false
+			ui_state["sync_esp_preview_positions"]()
+			return self
+		end
+
+		local render_conn = create_connection(run_service["RenderStepped"], function(dt)
+			if not preview["visible"] then
+				return
+			end
+			if cfg["auto_rotate"] then
+				preview["angle"] = (preview["angle"] + dt * cfg["rotation_speed"]) % (math["pi"] * 2)
+			end
+			if preview["character"] then
+				preview["character"]:PivotTo(CFrame["Angles"](0, preview["angle"], 0) * preview["base_pivot"])
+			end
+			update_esp_overlay()
+			for i = 1, #render_callbacks do
+				render_callbacks[i](preview, dt, preview["bounds"])
+			end
+		end)
+
+		local char_conn = create_connection(local_player["CharacterAdded"], function()
+			delay(0.5, function()
+				if preview["border"] then
+					load_character()
+				end
+			end)
+		end)
+
+		function preview:destroy()
+			if render_conn then
+				render_conn:Disconnect()
+				render_conn = nil
+			end
+			if char_conn then
+				char_conn:Disconnect()
+				char_conn = nil
+			end
+			for i = 1, #orig_clothes do
+				if orig_clothes[i] and orig_clothes[i]["Parent"] == nil then
+					orig_clothes[i]:Destroy()
+				end
+			end
+			if self["viewport"] then
+				self["viewport"]:Destroy()
+				self["viewport"] = nil
+			end
+			if self["overlay"] then
+				self["overlay"]:Destroy()
+				self["overlay"] = nil
+			end
+			if self["border"] then
+				self["line_two"]:Destroy()
+				self["label"]:Destroy()
+				self["line"]:Destroy()
+				self["inside"]:Destroy()
+				self["glow"]:Destroy()
+				self["border"]:Destroy()
+				self["border"] = nil
+			end
+			local list = ui_state["esp_previews"]
+			for i = 1, #list do
+				if list[i] == self then
+					remove(list, i)
+					break
+				end
+			end
+		end
+
+		spawn(load_character)
+		ui_state["esp_previews"][#ui_state["esp_previews"] + 1] = preview
+		ui_state["update_esp_previews"](true)
+
+		return preview
+	end
+
 	menu.is_menu_open = LPH_NO_VIRTUALIZE(function()
 		return menu_open
 	end)
@@ -5180,6 +6088,9 @@ do
 			end
 		end)
 		actives["tab"] = tab
+		if ui_state["update_esp_previews"] then
+			ui_state["update_esp_previews"]()
+		end
 	end
 
 	local group_header_height = 30
@@ -5439,6 +6350,10 @@ do
 				tween_position = udim2_new(0, subtab["x"], 0, -14),
 				tween_size = udim2_new(0, subtab["w"], 0, 2),
 			}, circular, out, 0.15)
+
+			if ui_state["update_esp_previews"] then
+				ui_state["update_esp_previews"]()
+			end
 		end
 
 		new_tab["create_subtab"] = function(tab_self, sub_name)
@@ -5556,6 +6471,10 @@ do
 				return self:create_panel_section(tab_self["name"], sec_name, side, favorites, configs, sub_name)
 			end
 
+			subtab["create_espPreview"] = function(_, options)
+				return ui_state["create_esp_preview"](tab_self, subtab, options)
+			end
+
 			create_click_connection(sub_btn, sub_btn, function()
 				tab_self:set_active_subtab(subtab)
 			end)
@@ -5594,6 +6513,13 @@ do
 			end
 			for i = #self["sections"], 1, -1 do
 				self["sections"][i]:destroy()
+			end
+			if ui_state["esp_previews"] then
+				for i = #ui_state["esp_previews"], 1, -1 do
+					if ui_state["esp_previews"][i]["tab"] == self then
+						ui_state["esp_previews"][i]:destroy()
+					end
+				end
 			end
 			for i = 1, #self["ordered_subtabs"] do
 				local sub = self["ordered_subtabs"][i]
@@ -8135,6 +9061,15 @@ do
 			if ui_state["corner_glow"] then
 				ui_state["corner_glow"]["Color"] = color
 			end
+			if ui_state["esp_previews"] then
+				for i = 1, #ui_state["esp_previews"] do
+					local p = ui_state["esp_previews"][i]
+					p["line"]["Color"] = color
+					p["line_two"]["Color"] = color
+					p["label"]["Color"] = color
+					p["glow"]["Color"] = color
+				end
+			end
 			for name, group in menu["groups"] do
 				group["text"]["Color"] = color
 				group["line"]["Color"] = color
@@ -9226,6 +10161,11 @@ do
 					dropdown_border["Color"] = color
 					list_frame["Color"] = color
 					search_out_border["Color"] = color
+					if ui_state["esp_previews"] then
+						for i = 1, #ui_state["esp_previews"] do
+							ui_state["esp_previews"][i]["border"]["Color"] = color
+						end
+					end
 					for _, drawings in list_drawings do
 						drawings["frame"]["Color"] = color
 					end
@@ -9552,6 +10492,11 @@ do
 				function(color)
 					menu["colors"]["section"] = color
 					inside["Color"] = color
+					if ui_state["esp_previews"] then
+						for i = 1, #ui_state["esp_previews"] do
+							ui_state["esp_previews"][i]["inside"]["Color"] = color
+						end
+					end
 
 					for name, group in menu["groups"] do
 						for name, tab in group["tabs"] do
@@ -10654,6 +11599,11 @@ do
 			end
 			if ui_state["blocker_gui"] then
 				ui_state["blocker_gui"]:Destroy()
+			end
+			if ui_state["esp_previews"] then
+				for i = #ui_state["esp_previews"], 1, -1 do
+					ui_state["esp_previews"][i]:destroy()
+				end
 			end
 			if ui_state["cursor_gui"] then
 				ui_state["cursor_gui"]:Destroy()
