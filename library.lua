@@ -5237,6 +5237,7 @@ do
 		local width = options["width"] or 220
 		local height = options["height"] or 310
 		local s = menu["ui_scale"] or 1
+		local gui_service = cloneref(game:GetService("GuiService"))
 
 		local preview_border = drawing_proxy["new"]("Image", {
 			["Position"] = udim2_new(
@@ -5332,7 +5333,7 @@ do
 				["Parent"] = target_gui,
 			})
 			cam = create_instance("Camera", {
-				["FieldOfView"] = 40,
+				["FieldOfView"] = options["camera_fov"] or 40,
 				["CFrame"] = CFrame["new"](0, 0, 8),
 				["Parent"] = viewport,
 			})
@@ -5350,239 +5351,6 @@ do
 			})
 		end
 
-		local cfg = {
-			["box"] = false,
-			["box_type"] = "full",
-			["box_color"] = color3_fromrgb(255, 255, 255),
-			["box_outline"] = true,
-			["box_fill"] = false,
-			["box_fill_color"] = color3_fromrgb(255, 255, 255),
-			["box_fill_transparency"] = 0.8,
-			["name"] = false,
-			["name_text"] = local_player and local_player["Name"] or "player",
-			["name_color"] = color3_fromrgb(255, 255, 255),
-			["healthbar"] = false,
-			["health"] = 94,
-			["health_color"] = color3_fromrgb(40, 200, 50),
-			["health_text"] = false,
-			["distance"] = false,
-			["distance_text"] = "40 meters",
-			["distance_color"] = color3_fromrgb(225, 225, 225),
-			["weapon"] = false,
-			["weapon_text"] = "weapon",
-			["weapon_color"] = color3_fromrgb(210, 210, 210),
-			["flags"] = false,
-			["flags_list"] = {},
-			["flags_color"] = menu["colors"]["accent"],
-			["skeleton"] = false,
-			["skeleton_color"] = color3_fromrgb(40, 200, 50),
-			["head_circle"] = false,
-			["head_circle_color"] = color3_fromrgb(40, 200, 50),
-			["chams"] = false,
-			["chams_color"] = menu["colors"]["accent"],
-			["chams_transparency"] = 0.35,
-			["chams_material"] = Enum["Material"]["ForceField"],
-			["tracer"] = false,
-			["tracer_color"] = color3_fromrgb(255, 255, 255),
-			["tracer_origin"] = "bottom",
-			["rotation_speed"] = options["rotation_speed"] or 0.65,
-			["auto_rotate"] = options["auto_rotate"] == nil and true or options["auto_rotate"],
-		}
-
-		local esp_ui = {}
-		if overlay then
-			local txt_size = math["max"](10, floor(11 * s + 0.5))
-
-			esp_ui["box_fill"] = create_instance("Frame", {
-				["BackgroundColor3"] = cfg["box_fill_color"],
-				["BackgroundTransparency"] = cfg["box_fill_transparency"],
-				["BorderSizePixel"] = 0,
-				["ZIndex"] = base_z + 2,
-				["Visible"] = false,
-				["Parent"] = overlay,
-			})
-
-			esp_ui["box_outer"] = create_instance("Frame", {
-				["BackgroundTransparency"] = 1,
-				["BorderSizePixel"] = 0,
-				["ZIndex"] = base_z + 3,
-				["Visible"] = false,
-				["Parent"] = overlay,
-			})
-			esp_ui["box_outer_stroke"] = create_instance("UIStroke", {
-				["Color"] = color3_fromrgb(0, 0, 0),
-				["Thickness"] = 3,
-				["ApplyStrokeMode"] = Enum["ApplyStrokeMode"]["Border"],
-				["Parent"] = esp_ui["box_outer"],
-			})
-
-			esp_ui["box_main"] = create_instance("Frame", {
-				["BackgroundTransparency"] = 1,
-				["BorderSizePixel"] = 0,
-				["ZIndex"] = base_z + 4,
-				["Visible"] = false,
-				["Parent"] = overlay,
-			})
-			esp_ui["box_stroke"] = create_instance("UIStroke", {
-				["Color"] = cfg["box_color"],
-				["Thickness"] = 1,
-				["ApplyStrokeMode"] = Enum["ApplyStrokeMode"]["Border"],
-				["Parent"] = esp_ui["box_main"],
-			})
-
-			esp_ui["corners"] = {}
-			esp_ui["corner_strokes"] = {}
-			for i = 1, 8 do
-				local c = create_instance("Frame", {
-					["BackgroundColor3"] = cfg["box_color"],
-					["BorderSizePixel"] = 0,
-					["ZIndex"] = base_z + 4,
-					["Visible"] = false,
-					["Parent"] = overlay,
-				})
-				esp_ui["corners"][i] = c
-				esp_ui["corner_strokes"][i] = create_instance("UIStroke", {
-					["Color"] = color3_fromrgb(0, 0, 0),
-					["Thickness"] = 1,
-					["ApplyStrokeMode"] = Enum["ApplyStrokeMode"]["Border"],
-					["Parent"] = c,
-				})
-			end
-
-			esp_ui["bones"] = {}
-			for i = 1, 16 do
-				esp_ui["bones"][i] = create_instance("Frame", {
-					["AnchorPoint"] = vector2_new(0.5, 0.5),
-					["BackgroundColor3"] = cfg["skeleton_color"],
-					["BorderSizePixel"] = 0,
-					["ZIndex"] = base_z + 4,
-					["Visible"] = false,
-					["Parent"] = overlay,
-				})
-			end
-
-			esp_ui["head_circle"] = create_instance("Frame", {
-				["AnchorPoint"] = vector2_new(0.5, 0.5),
-				["BackgroundTransparency"] = 1,
-				["BorderSizePixel"] = 0,
-				["ZIndex"] = base_z + 5,
-				["Visible"] = false,
-				["Parent"] = overlay,
-			})
-			create_instance("UICorner", {
-				["CornerRadius"] = UDim.new(1, 0),
-				["Parent"] = esp_ui["head_circle"],
-			})
-			esp_ui["head_circle_stroke"] = create_instance("UIStroke", {
-				["Color"] = cfg["head_circle_color"],
-				["Thickness"] = 1.5,
-				["ApplyStrokeMode"] = Enum["ApplyStrokeMode"]["Border"],
-				["Parent"] = esp_ui["head_circle"],
-			})
-
-			esp_ui["hp_bg"] = create_instance("Frame", {
-				["BackgroundColor3"] = color3_fromrgb(12, 12, 12),
-				["BorderSizePixel"] = 0,
-				["ZIndex"] = base_z + 3,
-				["Visible"] = false,
-				["Parent"] = overlay,
-			})
-			create_instance("UIStroke", {
-				["Color"] = color3_fromrgb(0, 0, 0),
-				["Thickness"] = 1,
-				["ApplyStrokeMode"] = Enum["ApplyStrokeMode"]["Border"],
-				["Parent"] = esp_ui["hp_bg"],
-			})
-			esp_ui["hp_fill"] = create_instance("Frame", {
-				["BackgroundColor3"] = cfg["health_color"],
-				["BorderSizePixel"] = 0,
-				["ZIndex"] = base_z + 4,
-				["Parent"] = esp_ui["hp_bg"],
-			})
-
-			esp_ui["hp_text"] = create_instance("TextLabel", {
-				["BackgroundTransparency"] = 1,
-				["TextColor3"] = cfg["health_color"],
-				["TextStrokeColor3"] = color3_fromrgb(0, 0, 0),
-				["TextStrokeTransparency"] = 0.2,
-				["Font"] = Enum["Font"]["SourceSansBold"],
-				["TextSize"] = math["max"](9, txt_size),
-				["TextXAlignment"] = Enum["TextXAlignment"]["Right"],
-				["Size"] = udim2_new(0, 30, 0, 12),
-				["ZIndex"] = base_z + 5,
-				["Visible"] = false,
-				["Parent"] = overlay,
-			})
-
-			esp_ui["name"] = create_instance("TextLabel", {
-				["BackgroundTransparency"] = 1,
-				["TextColor3"] = cfg["name_color"],
-				["TextStrokeColor3"] = color3_fromrgb(0, 0, 0),
-				["TextStrokeTransparency"] = 0.2,
-				["Font"] = Enum["Font"]["SourceSansBold"],
-				["TextSize"] = txt_size,
-				["TextXAlignment"] = Enum["TextXAlignment"]["Center"],
-				["Size"] = udim2_new(0, 180, 0, 14),
-				["ZIndex"] = base_z + 5,
-				["Visible"] = false,
-				["Parent"] = overlay,
-			})
-
-			esp_ui["weapon"] = create_instance("TextLabel", {
-				["BackgroundTransparency"] = 1,
-				["TextColor3"] = cfg["weapon_color"],
-				["TextStrokeColor3"] = color3_fromrgb(0, 0, 0),
-				["TextStrokeTransparency"] = 0.2,
-				["Font"] = Enum["Font"]["SourceSansBold"],
-				["TextSize"] = txt_size,
-				["TextXAlignment"] = Enum["TextXAlignment"]["Center"],
-				["Size"] = udim2_new(0, 180, 0, 14),
-				["ZIndex"] = base_z + 5,
-				["Visible"] = false,
-				["Parent"] = overlay,
-			})
-
-			esp_ui["distance"] = create_instance("TextLabel", {
-				["BackgroundTransparency"] = 1,
-				["TextColor3"] = cfg["distance_color"],
-				["TextStrokeColor3"] = color3_fromrgb(0, 0, 0),
-				["TextStrokeTransparency"] = 0.2,
-				["Font"] = Enum["Font"]["SourceSansBold"],
-				["TextSize"] = txt_size,
-				["TextXAlignment"] = Enum["TextXAlignment"]["Center"],
-				["Size"] = udim2_new(0, 180, 0, 14),
-				["ZIndex"] = base_z + 5,
-				["Visible"] = false,
-				["Parent"] = overlay,
-			})
-
-			esp_ui["flags"] = create_instance("TextLabel", {
-				["BackgroundTransparency"] = 1,
-				["TextColor3"] = cfg["flags_color"],
-				["TextStrokeColor3"] = color3_fromrgb(0, 0, 0),
-				["TextStrokeTransparency"] = 0.2,
-				["Font"] = Enum["Font"]["SourceSansBold"],
-				["TextSize"] = math["max"](9, txt_size - 1),
-				["TextXAlignment"] = Enum["TextXAlignment"]["Left"],
-				["TextYAlignment"] = Enum["TextYAlignment"]["Top"],
-				["Size"] = udim2_new(0, 90, 0, 100),
-				["ZIndex"] = base_z + 5,
-				["Visible"] = false,
-				["Parent"] = overlay,
-			})
-
-			esp_ui["tracer"] = create_instance("Frame", {
-				["AnchorPoint"] = vector2_new(0.5, 0.5),
-				["BackgroundColor3"] = cfg["tracer_color"],
-				["BorderSizePixel"] = 0,
-				["ZIndex"] = base_z + 3,
-				["Visible"] = false,
-				["Parent"] = overlay,
-			})
-		end
-
-		local orig_parts = {}
-		local orig_clothes = {}
 		local render_callbacks = {}
 
 		local function sync_viewport_rect()
@@ -5624,75 +5392,59 @@ do
 			["viewport"] = viewport,
 			["camera"] = cam,
 			["overlay"] = overlay,
-			["config"] = cfg,
 			["sync_rect"] = sync_viewport_rect,
 			["character"] = nil,
 			["base_pivot"] = CFrame["new"](0, 0, 0),
 			["box_size"] = Vector3["new"](4, 5.5, 2),
 			["angle"] = math["pi"],
+			["auto_rotate"] = options["auto_rotate"] == nil and true or options["auto_rotate"],
+			["rotation_speed"] = options["rotation_speed"] or 0.65,
+			["camera_fov"] = options["camera_fov"] or 40,
+			["camera_distance"] = options["camera_distance"] or nil,
+			["camera_offset"] = options["camera_offset"] or Vector3["new"](0, 0, 0),
 			["visible"] = false,
 			["dragged"] = false,
-			["bounds"] = { ["x"] = 0, ["y"] = 0, ["w"] = 0, ["h"] = 0, ["cx"] = 0, ["cy"] = 0 },
+			["bounds"] = {
+				["x"] = 0,
+				["y"] = 0,
+				["w"] = 0,
+				["h"] = 0,
+				["cx"] = 0,
+				["cy"] = 0,
+				["local_x"] = 0,
+				["local_y"] = 0,
+				["top_left"] = vector2_new(0, 0),
+				["bottom_right"] = vector2_new(0, 0),
+				["size"] = vector2_new(0, 0),
+				["center"] = vector2_new(0, 0),
+				["visible"] = false,
+			},
 		}
 
-		local function apply_chams()
-			local char = preview["character"]
-			if not char then
-				return
-			end
-			if cfg["chams"] then
-				for i = 1, #orig_clothes do
-					orig_clothes[i]["Parent"] = nil
-				end
-				for i = 1, #orig_parts do
-					local info = orig_parts[i]
-					local part = info["part"]
-					if part and part["Parent"] then
-						part["Color"] = cfg["chams_color"]
-						part["Material"] = cfg["chams_material"]
-						part["Transparency"] = cfg["chams_transparency"]
-						if info["texture"] ~= nil then
-							part["TextureID"] = ""
-						end
-					end
-				end
-			else
-				for i = 1, #orig_clothes do
-					orig_clothes[i]["Parent"] = char
-				end
-				for i = 1, #orig_parts do
-					local info = orig_parts[i]
-					local part = info["part"]
-					if part and part["Parent"] then
-						part["Color"] = info["color"]
-						part["Material"] = info["material"]
-						part["Transparency"] = info["transparency"]
-						if info["texture"] ~= nil then
-							part["TextureID"] = info["texture"]
-						end
-					end
-				end
-			end
-		end
-
-		local function world_to_preview(pos3d)
+		local function project_3d(pos3d)
 			if not viewport or not cam then
-				return 0, 0, false
+				return vector2_new(0, 0), false, 0, vector2_new(0, 0)
 			end
 			local vs = viewport["AbsoluteSize"]
 			if vs["X"] <= 1 or vs["Y"] <= 1 then
-				return 0, 0, false
+				return vector2_new(0, 0), false, 0, vector2_new(0, 0)
 			end
 			local lp = cam["CFrame"]:PointToObjectSpace(pos3d)
 			local depth = -lp["Z"]
 			if depth <= 0.01 then
-				return 0, 0, false
+				return vector2_new(0, 0), false, depth, vector2_new(0, 0)
 			end
 			local tan_half = math["tan"](math["rad"](cam["FieldOfView"]) * 0.5)
 			local aspect = vs["X"] / vs["Y"]
-			local ndc_x = lp["X"] / (depth * tan_half * aspect)
-			local ndc_y = lp["Y"] / (depth * tan_half)
-			return (ndc_x * 0.5 + 0.5) * vs["X"], (0.5 - ndc_y * 0.5) * vs["Y"], true
+			local lx = (lp["X"] / (depth * tan_half * aspect) * 0.5 + 0.5) * vs["X"]
+			local ly = (0.5 - lp["Y"] / (depth * tan_half) * 0.5) * vs["Y"]
+			local abs_pos = viewport["AbsolutePosition"]
+			local inset = (target_gui and not target_gui["IgnoreGuiInset"]) and gui_service:GetGuiInset()
+				or vector2_new(0, 0)
+			return vector2_new(abs_pos["X"] + inset["X"] + lx, abs_pos["Y"] + inset["Y"] + ly),
+				true,
+				depth,
+				vector2_new(lx, ly)
 		end
 
 		local function get_body_bounds(model)
@@ -5756,14 +5508,7 @@ do
 			)
 		end
 
-		local function load_character()
-			for i = 1, #orig_clothes do
-				if orig_clothes[i] and orig_clothes[i]["Parent"] == nil then
-					orig_clothes[i]:Destroy()
-				end
-			end
-			table.clear(orig_clothes)
-			table.clear(orig_parts)
+		local function load_character(target)
 			if preview["character"] then
 				preview["character"]:Destroy()
 				preview["character"] = nil
@@ -5773,7 +5518,23 @@ do
 			end
 
 			local clone = nil
-			local source = local_player["Character"]
+			local source = nil
+			local uid = local_player["UserId"]
+
+			if typeof(target) == "Instance" then
+				if target:IsA("Player") then
+					source = target["Character"]
+					uid = target["UserId"]
+				elseif target:IsA("Model") then
+					source = target
+					uid = 0
+				end
+			elseif type(target) == "number" then
+				uid = target
+			else
+				source = local_player["Character"]
+			end
+
 			if source then
 				local old_arch = source["Archivable"]
 				local ok, res = pcall(function()
@@ -5783,16 +5544,16 @@ do
 				pcall(function()
 					source["Archivable"] = old_arch
 				end)
-				if ok and res and (res:FindFirstChild("Head") or res:FindFirstChild("Torso") or res:FindFirstChild("UpperTorso")) then
+				if ok and res and (res:FindFirstChild("Head") or res:FindFirstChild("Torso") or res:FindFirstChild("UpperTorso") or target) then
 					clone = res
 				elseif res then
 					res:Destroy()
 				end
 			end
 
-			if not clone and local_player["UserId"] > 0 then
+			if not clone and uid > 0 then
 				local ok, res = pcall(function()
-					return players_service:CreateHumanoidModelFromUserId(local_player["UserId"])
+					return players_service:CreateHumanoidModelFromUserId(uid)
 				end)
 				if ok and res then
 					clone = res
@@ -5819,21 +5580,10 @@ do
 				elseif d:IsA("Humanoid") then
 					d["DisplayDistanceType"] = Enum["HumanoidDisplayDistanceType"]["None"]
 					d["HealthDisplayType"] = Enum["HumanoidHealthDisplayType"]["AlwaysOff"]
-				elseif d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") then
-					orig_clothes[#orig_clothes + 1] = d
 				elseif d:IsA("BasePart") then
 					d["Anchored"] = true
 					d["CanCollide"] = false
 					d["CastShadow"] = false
-					if d["Name"] ~= "HumanoidRootPart" then
-						orig_parts[#orig_parts + 1] = {
-							["part"] = d,
-							["color"] = d["Color"],
-							["material"] = d["Material"],
-							["transparency"] = d["Transparency"],
-							["texture"] = d:IsA("MeshPart") and d["TextureID"] or nil,
-						}
-					end
 				end
 			end
 
@@ -5854,24 +5604,29 @@ do
 			preview["character"] = clone
 			preview["base_pivot"] = base_pivot
 			preview["box_size"] = box_size
-			apply_chams()
 		end
 
-		local function update_esp_overlay()
-			if not overlay or not viewport or not cam then
+		local function update_bounds()
+			local b = preview["bounds"]
+			if not viewport or not cam then
+				b["visible"] = false
 				return
 			end
 			local vs = viewport["AbsoluteSize"]
 			if vs["X"] <= 1 or vs["Y"] <= 1 then
+				b["visible"] = false
 				return
 			end
 
+			cam["FieldOfView"] = preview["camera_fov"] or 40
 			local bs = preview["box_size"]
 			local tan_half = math["tan"](math["rad"](cam["FieldOfView"]) * 0.5)
 			local aspect = vs["X"] / vs["Y"]
 			local dist_y = (bs["Y"] / 0.58 * 0.5) / tan_half
 			local dist_x = (math["max"](bs["X"], bs["Z"]) / 0.62 * 0.5) / (tan_half * aspect)
-			cam["CFrame"] = CFrame["new"](0, 0, math["max"](dist_y, dist_x, 6.5))
+			local dist = preview["camera_distance"] or math["max"](dist_y, dist_x, 6.5)
+			local off = preview["camera_offset"] or Vector3["new"](0, 0, 0)
+			cam["CFrame"] = CFrame["new"](off["X"], off["Y"], dist + off["Z"])
 
 			local hw = math["min"](bs["X"], 4.2) * 0.5
 			local hh = bs["Y"] * 0.5
@@ -5880,272 +5635,100 @@ do
 
 			local min_x, min_y = math["huge"], math["huge"]
 			local max_x, max_y = -math["huge"], -math["huge"]
+			local min_lx, min_ly = math["huge"], math["huge"]
 			for sx = -1, 1, 2 do
 				for sy = -1, 1, 2 do
 					for sz = -1, 1, 2 do
-						local px, py, ok = world_to_preview(rot_cf:PointToWorldSpace(Vector3["new"](sx * hw, sy * hh, sz * hd)))
+						local sp, ok, _, lp = project_3d(rot_cf:PointToWorldSpace(Vector3["new"](sx * hw, sy * hh, sz * hd)))
 						if ok then
-							if px < min_x then min_x = px end
-							if py < min_y then min_y = py end
-							if px > max_x then max_x = px end
-							if py > max_y then max_y = py end
+							if sp["X"] < min_x then min_x = sp["X"] end
+							if sp["Y"] < min_y then min_y = sp["Y"] end
+							if sp["X"] > max_x then max_x = sp["X"] end
+							if sp["Y"] > max_y then max_y = sp["Y"] end
+							if lp["X"] < min_lx then min_lx = lp["X"] end
+							if lp["Y"] < min_ly then min_ly = lp["Y"] end
 						end
 					end
 				end
 			end
 
 			if min_x == math["huge"] then
+				b["visible"] = false
 				return
 			end
 
 			local bw = math["max"](1, floor(max_x - min_x + 0.5))
 			local bh = math["max"](1, floor(max_y - min_y + 0.5))
-			min_x = floor(min_x + 0.5)
-			min_y = floor(min_y + 0.5)
-			local cx = floor(min_x + bw * 0.5 + 0.5)
-			local cy = floor(min_y + bh * 0.5 + 0.5)
+			local bx = floor(min_x + 0.5)
+			local by = floor(min_y + 0.5)
+			local cx = floor(bx + bw * 0.5 + 0.5)
+			local cy = floor(by + bh * 0.5 + 0.5)
 
-			preview["bounds"]["x"] = min_x
-			preview["bounds"]["y"] = min_y
-			preview["bounds"]["w"] = bw
-			preview["bounds"]["h"] = bh
-			preview["bounds"]["cx"] = cx
-			preview["bounds"]["cy"] = cy
-
-			esp_ui["box_fill"]["Visible"] = cfg["box"] and cfg["box_fill"]
-			if esp_ui["box_fill"]["Visible"] then
-				esp_ui["box_fill"]["Position"] = udim2_new(0, min_x, 0, min_y)
-				esp_ui["box_fill"]["Size"] = udim2_new(0, bw, 0, bh)
-				esp_ui["box_fill"]["BackgroundColor3"] = cfg["box_fill_color"]
-				esp_ui["box_fill"]["BackgroundTransparency"] = cfg["box_fill_transparency"]
-			end
-
-			local is_corner = cfg["box"] and cfg["box_type"] == "corner"
-			local is_full = cfg["box"] and not is_corner
-
-			esp_ui["box_main"]["Visible"] = is_full
-			esp_ui["box_outer"]["Visible"] = is_full and cfg["box_outline"]
-			if is_full then
-				esp_ui["box_main"]["Position"] = udim2_new(0, min_x, 0, min_y)
-				esp_ui["box_main"]["Size"] = udim2_new(0, bw, 0, bh)
-				esp_ui["box_stroke"]["Color"] = cfg["box_color"]
-				esp_ui["box_outer"]["Position"] = udim2_new(0, min_x, 0, min_y)
-				esp_ui["box_outer"]["Size"] = udim2_new(0, bw, 0, bh)
-			end
-
-			local clx = clamp(floor(bw * 0.28), 6, 22)
-			local cly = clamp(floor(bh * 0.22), 6, 22)
-			local c_defs = {
-				{ min_x, min_y, clx, 1 },
-				{ min_x, min_y, 1, cly },
-				{ min_x + bw - clx, min_y, clx, 1 },
-				{ min_x + bw - 1, min_y, 1, cly },
-				{ min_x, min_y + bh - 1, clx, 1 },
-				{ min_x, min_y + bh - cly, 1, cly },
-				{ min_x + bw - clx, min_y + bh - 1, clx, 1 },
-				{ min_x + bw - 1, min_y + bh - cly, 1, cly },
-			}
-			for i = 1, 8 do
-				local f = esp_ui["corners"][i]
-				f["Visible"] = is_corner
-				if is_corner then
-					local d = c_defs[i]
-					f["Position"] = udim2_new(0, d[1], 0, d[2])
-					f["Size"] = udim2_new(0, d[3], 0, d[4])
-					f["BackgroundColor3"] = cfg["box_color"]
-					esp_ui["corner_strokes"][i]["Enabled"] = cfg["box_outline"]
-				end
-			end
-
-			local bone_idx = 0
-			local char = preview["character"]
-			if cfg["skeleton"] and char then
-				local function draw_bone(p1, p2)
-					if not p1 or not p2 or bone_idx >= 16 then
-						return
-					end
-					local x1, y1, ok1 = world_to_preview(p1)
-					local x2, y2, ok2 = world_to_preview(p2)
-					if not ok1 or not ok2 then
-						return
-					end
-					bone_idx += 1
-					local dx, dy = x2 - x1, y2 - y1
-					local b = esp_ui["bones"][bone_idx]
-					b["BackgroundColor3"] = cfg["skeleton_color"]
-					b["Position"] = udim2_new(0, (x1 + x2) * 0.5, 0, (y1 + y2) * 0.5)
-					b["Size"] = udim2_new(0, math["max"](1, sqrt(dx * dx + dy * dy)), 0, 1)
-					b["Rotation"] = math["deg"](math["atan2"](dy, dx))
-					b["Visible"] = true
-				end
-
-				local upper = char:FindFirstChild("UpperTorso")
-				local head = char:FindFirstChild("Head")
-				if upper then
-					local pairs_r15 = {
-						{ "Head", "UpperTorso" },
-						{ "UpperTorso", "LowerTorso" },
-						{ "UpperTorso", "LeftUpperArm" },
-						{ "LeftUpperArm", "LeftLowerArm" },
-						{ "LeftLowerArm", "LeftHand" },
-						{ "UpperTorso", "RightUpperArm" },
-						{ "RightUpperArm", "RightLowerArm" },
-						{ "RightLowerArm", "RightHand" },
-						{ "LowerTorso", "LeftUpperLeg" },
-						{ "LeftUpperLeg", "LeftLowerLeg" },
-						{ "LeftLowerLeg", "LeftFoot" },
-						{ "LowerTorso", "RightUpperLeg" },
-						{ "RightUpperLeg", "RightLowerLeg" },
-						{ "RightLowerLeg", "RightFoot" },
-					}
-					for i = 1, #pairs_r15 do
-						local a = char:FindFirstChild(pairs_r15[i][1])
-						local b = char:FindFirstChild(pairs_r15[i][2])
-						if a and b then
-							draw_bone(a["Position"], b["Position"])
-						end
-					end
-				else
-					local torso = char:FindFirstChild("Torso")
-					local l_arm = char:FindFirstChild("Left Arm")
-					local r_arm = char:FindFirstChild("Right Arm")
-					local l_leg = char:FindFirstChild("Left Leg")
-					local r_leg = char:FindFirstChild("Right Leg")
-					if head and torso then
-						local spine_bot = torso["CFrame"]:PointToWorldSpace(Vector3["new"](0, -0.8, 0))
-						local sh_l = torso["CFrame"]:PointToWorldSpace(Vector3["new"](-1.35, 0.55, 0))
-						local sh_r = torso["CFrame"]:PointToWorldSpace(Vector3["new"](1.35, 0.55, 0))
-						draw_bone(head["Position"], spine_bot)
-						draw_bone(sh_l, sh_r)
-						if l_arm then
-							draw_bone(sh_l, l_arm["CFrame"]:PointToWorldSpace(Vector3["new"](0, -0.8, 0)))
-						end
-						if r_arm then
-							draw_bone(sh_r, r_arm["CFrame"]:PointToWorldSpace(Vector3["new"](0, -0.8, 0)))
-						end
-						if l_leg then
-							local hip_l = l_leg["CFrame"]:PointToWorldSpace(Vector3["new"](0, 0.45, 0))
-							draw_bone(spine_bot, hip_l)
-							draw_bone(hip_l, l_leg["CFrame"]:PointToWorldSpace(Vector3["new"](0, -0.9, 0)))
-						end
-						if r_leg then
-							local hip_r = r_leg["CFrame"]:PointToWorldSpace(Vector3["new"](0, 0.45, 0))
-							draw_bone(spine_bot, hip_r)
-							draw_bone(hip_r, r_leg["CFrame"]:PointToWorldSpace(Vector3["new"](0, -0.9, 0)))
-						end
-					end
-				end
-			end
-			for i = bone_idx + 1, 16 do
-				esp_ui["bones"][i]["Visible"] = false
-			end
-
-			local head_part = char and char:FindFirstChild("Head")
-			if cfg["head_circle"] and head_part then
-				local hx, hy, ok1 = world_to_preview(head_part["Position"])
-				local _, ty, ok2 = world_to_preview(head_part["Position"] + Vector3["new"](0, head_part["Size"]["Y"] * 0.58, 0))
-				if ok1 and ok2 then
-					local r = clamp(math["abs"](hy - ty) * 1.15, 5, 42)
-					esp_ui["head_circle"]["Position"] = udim2_new(0, hx, 0, hy)
-					esp_ui["head_circle"]["Size"] = udim2_new(0, r * 2, 0, r * 2)
-					esp_ui["head_circle_stroke"]["Color"] = cfg["head_circle_color"]
-					esp_ui["head_circle"]["Visible"] = true
-				else
-					esp_ui["head_circle"]["Visible"] = false
-				end
-			else
-				esp_ui["head_circle"]["Visible"] = false
-			end
-
-			esp_ui["hp_bg"]["Visible"] = cfg["healthbar"]
-			esp_ui["hp_text"]["Visible"] = cfg["healthbar"] and cfg["health_text"]
-			if cfg["healthbar"] then
-				local pct = clamp(cfg["health"] / 100, 0, 1)
-				local fill_h = math["max"](1, floor(bh * pct + 0.5))
-				esp_ui["hp_bg"]["Position"] = udim2_new(0, min_x - 8, 0, min_y)
-				esp_ui["hp_bg"]["Size"] = udim2_new(0, 2, 0, bh)
-				esp_ui["hp_fill"]["Position"] = udim2_new(0, 0, 0, bh - fill_h)
-				esp_ui["hp_fill"]["Size"] = udim2_new(1, 0, 0, fill_h)
-				esp_ui["hp_fill"]["BackgroundColor3"] = cfg["health_color"]
-				if cfg["health_text"] then
-					esp_ui["hp_text"]["Text"] = tostring(floor(cfg["health"] + 0.5))
-					esp_ui["hp_text"]["TextColor3"] = cfg["health_color"]
-					esp_ui["hp_text"]["Position"] = udim2_new(0, min_x - 41, 0, min_y + bh - fill_h - 5)
-				end
-			end
-
-			esp_ui["name"]["Visible"] = cfg["name"]
-			if cfg["name"] then
-				esp_ui["name"]["Text"] = cfg["name_text"]
-				esp_ui["name"]["TextColor3"] = cfg["name_color"]
-				esp_ui["name"]["Position"] = udim2_new(0, cx - 90, 0, min_y - 18)
-			end
-
-			local bottom_y = min_y + bh + 3
-			esp_ui["weapon"]["Visible"] = cfg["weapon"]
-			if cfg["weapon"] then
-				esp_ui["weapon"]["Text"] = cfg["weapon_text"]
-				esp_ui["weapon"]["TextColor3"] = cfg["weapon_color"]
-				esp_ui["weapon"]["Position"] = udim2_new(0, cx - 90, 0, bottom_y)
-				bottom_y += 12
-			end
-
-			esp_ui["distance"]["Visible"] = cfg["distance"]
-			if cfg["distance"] then
-				esp_ui["distance"]["Text"] = cfg["distance_text"]
-				esp_ui["distance"]["TextColor3"] = cfg["distance_color"]
-				esp_ui["distance"]["Position"] = udim2_new(0, cx - 90, 0, bottom_y)
-			end
-
-			esp_ui["flags"]["Visible"] = cfg["flags"] and #cfg["flags_list"] > 0
-			if esp_ui["flags"]["Visible"] then
-				esp_ui["flags"]["Text"] = table.concat(cfg["flags_list"], "\n")
-				esp_ui["flags"]["TextColor3"] = cfg["flags_color"]
-				esp_ui["flags"]["Position"] = udim2_new(0, min_x + bw + 5, 0, min_y)
-			end
-
-			esp_ui["tracer"]["Visible"] = cfg["tracer"]
-			if cfg["tracer"] then
-				local ox = vs["X"] * 0.5
-				local oy = cfg["tracer_origin"] == "top" and 0 or (cfg["tracer_origin"] == "center" and vs["Y"] * 0.5 or vs["Y"])
-				local tx, ty = cx, min_y + bh
-				local dx, dy = tx - ox, ty - oy
-				esp_ui["tracer"]["BackgroundColor3"] = cfg["tracer_color"]
-				esp_ui["tracer"]["Position"] = udim2_new(0, (ox + tx) * 0.5, 0, (oy + ty) * 0.5)
-				esp_ui["tracer"]["Size"] = udim2_new(0, sqrt(dx * dx + dy * dy), 0, 1)
-				esp_ui["tracer"]["Rotation"] = math["deg"](math["atan2"](dy, dx))
-			end
+			b["x"] = bx
+			b["y"] = by
+			b["w"] = bw
+			b["h"] = bh
+			b["cx"] = cx
+			b["cy"] = cy
+			b["local_x"] = floor(min_lx + 0.5)
+			b["local_y"] = floor(min_ly + 0.5)
+			b["top_left"] = vector2_new(bx, by)
+			b["bottom_right"] = vector2_new(bx + bw, by + bh)
+			b["size"] = vector2_new(bw, bh)
+			b["center"] = vector2_new(cx, cy)
+			b["visible"] = true
 		end
 
-		function preview:set(key, value)
-			cfg[key] = value
-			if key == "chams" or key == "chams_color" or key == "chams_transparency" or key == "chams_material" then
-				apply_chams()
-			end
-			return self
+		function preview:world_to_2d(pos3d)
+			return project_3d(pos3d)
 		end
 
-		function preview:update(tbl)
-			local chams_dirty = false
-			for k, v in tbl do
-				cfg[k] = v
-				if k == "chams" or k == "chams_color" or k == "chams_transparency" or k == "chams_material" then
-					chams_dirty = true
-				end
-			end
-			if chams_dirty then
-				apply_chams()
-			end
-			return self
+		function preview:world_to_viewport_point(pos3d)
+			local sp, ok, depth = project_3d(pos3d)
+			return Vector3["new"](sp["X"], sp["Y"], depth), ok
 		end
 
-		function preview:world_to_preview(pos3d)
-			return world_to_preview(pos3d)
+		function preview:get_part_2d(part_or_name)
+			local part = typeof(part_or_name) == "Instance" and part_or_name
+				or (self["character"] and self["character"]:FindFirstChild(part_or_name))
+			if not part or not part:IsA("BasePart") then
+				return vector2_new(0, 0), false, 0, vector2_new(0, 0)
+			end
+			return project_3d(part["Position"])
 		end
 
 		function preview:get_bounds()
 			local b = self["bounds"]
-			return b["x"], b["y"], b["w"], b["h"]
+			return b["x"], b["y"], b["w"], b["h"], self["visible"] and b["visible"]
+		end
+
+		function preview:get_2d()
+			return self["bounds"]
+		end
+
+		function preview:set_character(target)
+			load_character(target)
+			return self
+		end
+
+		function preview:refresh_character()
+			load_character()
+			return self
+		end
+
+		function preview:set_angle(rad)
+			self["angle"] = rad
+			if self["character"] then
+				self["character"]:PivotTo(CFrame["Angles"](0, rad, 0) * self["base_pivot"])
+			end
+			return self
+		end
+
+		function preview:reset_position()
+			self["dragged"] = false
+			ui_state["sync_esp_preview_positions"]()
+			sync_viewport_rect()
+			return self
 		end
 
 		function preview:on_render(callback)
@@ -6160,29 +5743,19 @@ do
 			end
 		end
 
-		function preview:refresh_character()
-			load_character()
-			return self
-		end
-
-		function preview:reset_position()
-			self["dragged"] = false
-			ui_state["sync_esp_preview_positions"]()
-			return self
-		end
-
 		local render_conn = create_connection(run_service["RenderStepped"], function(dt)
 			if not preview["visible"] then
+				preview["bounds"]["visible"] = false
 				return
 			end
 			sync_viewport_rect()
-			if cfg["auto_rotate"] then
-				preview["angle"] = (preview["angle"] + dt * cfg["rotation_speed"]) % (math["pi"] * 2)
+			if preview["auto_rotate"] then
+				preview["angle"] = (preview["angle"] + dt * preview["rotation_speed"]) % (math["pi"] * 2)
 			end
 			if preview["character"] then
 				preview["character"]:PivotTo(CFrame["Angles"](0, preview["angle"], 0) * preview["base_pivot"])
 			end
-			update_esp_overlay()
+			update_bounds()
 			for i = 1, #render_callbacks do
 				render_callbacks[i](preview, dt, preview["bounds"])
 			end
@@ -6204,11 +5777,6 @@ do
 			if char_conn then
 				char_conn:Disconnect()
 				char_conn = nil
-			end
-			for i = 1, #orig_clothes do
-				if orig_clothes[i] and orig_clothes[i]["Parent"] == nil then
-					orig_clothes[i]:Destroy()
-				end
 			end
 			if self["viewport"] then
 				self["viewport"]:Destroy()
