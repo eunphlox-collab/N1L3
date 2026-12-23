@@ -5689,8 +5689,8 @@ do
 			local bs = preview["box_size"]
 			local tan_half = math["tan"](math["rad"](cam["FieldOfView"]) * 0.5)
 			local aspect = vs["X"] / vs["Y"]
-			local dist_y = (bs["Y"] / 0.58 * 0.5) / tan_half
-			local dist_x = (math["max"](bs["X"], bs["Z"]) / 0.62 * 0.5) / (tan_half * aspect)
+			local dist_y = (bs["Y"] / 0.52 * 0.5) / tan_half
+			local dist_x = (math["max"](bs["X"], bs["Z"]) / 0.55 * 0.5) / (tan_half * aspect)
 			local dist = preview["camera_distance"] or math["max"](dist_y, dist_x, 6.5)
 			local off = preview["camera_offset"] or Vector3["new"](0, 0, 0)
 
