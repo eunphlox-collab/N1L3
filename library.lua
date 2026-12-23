@@ -5309,7 +5309,7 @@ do
 			end)
 		end
 
-		local target_gui, viewport, cam, overlay = nil, nil, nil, nil
+		local target_gui, viewport, world, cam, overlay = nil, nil, nil, nil, nil
 		local base_z = 71
 
 		if typeof(inside_obj) == "Instance" then
@@ -5332,13 +5332,16 @@ do
 				["Visible"] = false,
 				["Parent"] = target_gui,
 			})
+			world = create_instance("WorldModel", {
+				["Parent"] = viewport,
+			})
 			cam = create_instance("Camera", {
 				["FieldOfView"] = options["camera_fov"] or 40,
 				["CFrame"] = CFrame["new"](0, 0, 8),
 				["Parent"] = viewport,
 			})
 			viewport["CurrentCamera"] = cam
-
+	
 			overlay = create_instance("Frame", {
 				["Position"] = viewport["Position"],
 				["Size"] = viewport["Size"],
@@ -5390,10 +5393,12 @@ do
 			["line_two"] = preview_line_two,
 			["label"] = preview_label,
 			["viewport"] = viewport,
+			["world"] = world,
 			["camera"] = cam,
 			["overlay"] = overlay,
 			["sync_rect"] = sync_viewport_rect,
 			["character"] = nil,
+			["idle_track"] = nil,
 			["base_pivot"] = CFrame["new"](0, 0, 0),
 			["box_size"] = Vector3["new"](4, 5.5, 2),
 			["angle"] = math["pi"],
@@ -5446,34 +5451,35 @@ do
 				vector2_new(lx, ly)
 		end
 
+		local core_parts = {
+			["Head"] = true,
+			["Torso"] = true,
+			["UpperTorso"] = true,
+			["LowerTorso"] = true,
+			["Left Arm"] = true,
+			["Right Arm"] = true,
+			["Left Leg"] = true,
+			["Right Leg"] = true,
+			["LeftUpperArm"] = true,
+			["LeftLowerArm"] = true,
+			["LeftHand"] = true,
+			["RightUpperArm"] = true,
+			["RightLowerArm"] = true,
+			["RightHand"] = true,
+			["LeftUpperLeg"] = true,
+			["LeftLowerLeg"] = true,
+			["LeftFoot"] = true,
+			["RightUpperLeg"] = true,
+			["RightLowerLeg"] = true,
+			["RightFoot"] = true,
+		}
+
 		local function get_body_bounds(model)
-			local core = {
-				["Head"] = true,
-				["Torso"] = true,
-				["UpperTorso"] = true,
-				["LowerTorso"] = true,
-				["Left Arm"] = true,
-				["Right Arm"] = true,
-				["Left Leg"] = true,
-				["Right Leg"] = true,
-				["LeftUpperArm"] = true,
-				["LeftLowerArm"] = true,
-				["LeftHand"] = true,
-				["RightUpperArm"] = true,
-				["RightLowerArm"] = true,
-				["RightHand"] = true,
-				["LeftUpperLeg"] = true,
-				["LeftLowerLeg"] = true,
-				["LeftFoot"] = true,
-				["RightUpperLeg"] = true,
-				["RightLowerLeg"] = true,
-				["RightFoot"] = true,
-			}
 			local min_v = Vector3["new"](math["huge"], math["huge"], math["huge"])
 			local max_v = Vector3["new"](-math["huge"], -math["huge"], -math["huge"])
 			local count = 0
 			for _, p in model:GetChildren() do
-				if p:IsA("BasePart") and core[p["Name"]] then
+				if p:IsA("BasePart") and core_parts[p["Name"]] then
 					count += 1
 					local cf = p["CFrame"]
 					local hs = p["Size"] * 0.5
@@ -5497,22 +5503,30 @@ do
 				end
 			end
 			if count > 0 then
-				return (min_v + max_v) * 0.5, max_v - min_v
+				return (min_v + max_v) * 0.5, max_v - min_v, min_v, max_v
 			end
 			local box_cf, box_size = model:GetBoundingBox()
-			return box_cf["Position"], Vector3["new"](
+			local clamped = Vector3["new"](
 				clamp(box_size["X"], 2, 6),
 				clamp(box_size["Y"], 4, 8),
 				clamp(box_size["Z"], 1.5, 4)
 			)
+			local half = clamped * 0.5
+			return box_cf["Position"], clamped, box_cf["Position"] - half, box_cf["Position"] + half
 		end
 
 		local function load_character(target)
+			if preview["idle_track"] then
+				pcall(function()
+					preview["idle_track"]:Stop(0)
+				end)
+				preview["idle_track"] = nil
+			end
 			if preview["character"] then
 				preview["character"]:Destroy()
 				preview["character"] = nil
 			end
-			if not viewport then
+			if not viewport or not world then
 				return
 			end
 
@@ -5534,7 +5548,18 @@ do
 				source = local_player["Character"]
 			end
 
+			local idle_id = nil
 			if source then
+				local animate = source:FindFirstChild("Animate")
+				local idle_folder = animate and (animate:FindFirstChild("idle") or animate:FindFirstChild("Idle"))
+				if idle_folder then
+					local anim_obj = idle_folder:FindFirstChild("Animation1")
+						or idle_folder:FindFirstChildWhichIsA("Animation")
+					if anim_obj and anim_obj["AnimationId"] ~= "" then
+						idle_id = anim_obj["AnimationId"]
+					end
+				end
+
 				local old_arch = source["Archivable"]
 				local ok, res = pcall(function()
 					source["Archivable"] = true
@@ -5562,6 +5587,12 @@ do
 				return
 			end
 
+			local root = clone:FindFirstChild("HumanoidRootPart")
+				or clone:FindFirstChild("Torso")
+				or clone:FindFirstChild("UpperTorso")
+				or clone:FindFirstChild("Head")
+			local hum = nil
+
 			for _, d in clone:GetDescendants() do
 				if
 					d:IsA("BaseScript")
@@ -5577,37 +5608,73 @@ do
 				then
 					d:Destroy()
 				elseif d:IsA("Humanoid") then
+					hum = d
 					d["DisplayDistanceType"] = Enum["HumanoidDisplayDistanceType"]["None"]
 					d["HealthDisplayType"] = Enum["HumanoidHealthDisplayType"]["AlwaysOff"]
+				elseif d:IsA("Motor6D") then
+					d["Transform"] = CFrame["new"]()
+				elseif d:IsA("Decal") then
+					if d["Parent"] and d["Parent"]["Name"] == "Head" and d["Transparency"] >= 0.9 then
+						d["Transparency"] = 0
+					end
 				elseif d:IsA("BasePart") then
-					d["Anchored"] = true
+					d["Anchored"] = (d == root)
 					d["CanCollide"] = false
 					d["CastShadow"] = false
+					d["LocalTransparencyModifier"] = 0
+					if d["Name"] == "HumanoidRootPart" then
+						d["Transparency"] = 1
+					elseif d["Transparency"] >= 0.9 and (core_parts[d["Name"]] or d:FindFirstAncestorOfClass("Accessory")) then
+						d["Transparency"] = 0
+					end
 				end
 			end
 
-			local root = clone:FindFirstChild("HumanoidRootPart")
-				or clone:FindFirstChild("Torso")
-				or clone:FindFirstChild("UpperTorso")
-				or clone:FindFirstChild("Head")
 			if root and root:IsA("BasePart") then
 				clone["PrimaryPart"] = root
+				clone["WorldPivot"] = root["CFrame"]
 			end
 
-			clone["Parent"] = viewport
+			clone["Parent"] = world
 			clone:PivotTo(CFrame["new"](0, 0, 0))
-			local center, box_size = get_body_bounds(clone)
-			local base_pivot = CFrame["new"](-center) * clone:GetPivot()
-			clone:PivotTo(CFrame["Angles"](0, preview["angle"], 0) * base_pivot)
 
+			if hum then
+				if not idle_id then
+					idle_id = hum["RigType"] == Enum["HumanoidRigType"]["R6"]
+						and "rbxassetid://180435571"
+						or "rbxassetid://507766388"
+				end
+				local animator = hum:FindFirstChildOfClass("Animator")
+					or create_instance("Animator", { ["Parent"] = hum })
+				for _, t in animator:GetPlayingAnimationTracks() do
+					pcall(function()
+						t:Stop(0)
+					end)
+				end
+				local anim = create_instance("Animation", {
+					["AnimationId"] = idle_id,
+					["Parent"] = clone,
+				})
+				local ok, track = pcall(function()
+					return animator:LoadAnimation(anim)
+				end)
+				if ok and track then
+					track["Looped"] = true
+					track["Priority"] = Enum["AnimationPriority"]["Action"]
+					track:Play(0)
+					preview["idle_track"] = track
+				end
+			end
+
+			local _, box_size = get_body_bounds(clone)
 			preview["character"] = clone
-			preview["base_pivot"] = base_pivot
 			preview["box_size"] = box_size
 		end
 
 		local function update_bounds()
 			local b = preview["bounds"]
-			if not viewport or not cam then
+			local char = preview["character"]
+			if not viewport or not cam or not char then
 				b["visible"] = false
 				return
 			end
@@ -5617,6 +5684,7 @@ do
 				return
 			end
 
+			local center, _, min_v, max_v = get_body_bounds(char)
 			cam["FieldOfView"] = preview["camera_fov"] or 40
 			local bs = preview["box_size"]
 			local tan_half = math["tan"](math["rad"](cam["FieldOfView"]) * 0.5)
@@ -5625,20 +5693,22 @@ do
 			local dist_x = (math["max"](bs["X"], bs["Z"]) / 0.62 * 0.5) / (tan_half * aspect)
 			local dist = preview["camera_distance"] or math["max"](dist_y, dist_x, 6.5)
 			local off = preview["camera_offset"] or Vector3["new"](0, 0, 0)
-			cam["CFrame"] = CFrame["new"](off["X"], off["Y"], dist + off["Z"])
 
-			local hw = math["min"](bs["X"], 4.2) * 0.5
-			local hh = bs["Y"] * 0.5
-			local hd = math["min"](bs["Z"], 2.8) * 0.5
-			local rot_cf = CFrame["Angles"](0, preview["angle"], 0)
+			cam["CFrame"] = CFrame["new"](center + off)
+				* CFrame["Angles"](0, -preview["angle"], 0)
+				* CFrame["new"](0, 0, dist)
+
+			local xs = { min_v["X"], max_v["X"] }
+			local ys = { min_v["Y"], max_v["Y"] }
+			local zs = { min_v["Z"], max_v["Z"] }
 
 			local min_x, min_y = math["huge"], math["huge"]
 			local max_x, max_y = -math["huge"], -math["huge"]
 			local min_lx, min_ly = math["huge"], math["huge"]
-			for sx = -1, 1, 2 do
-				for sy = -1, 1, 2 do
-					for sz = -1, 1, 2 do
-						local sp, ok, _, lp = project_3d(rot_cf:PointToWorldSpace(Vector3["new"](sx * hw, sy * hh, sz * hd)))
+			for ix = 1, 2 do
+				for iy = 1, 2 do
+					for iz = 1, 2 do
+						local sp, ok, _, lp = project_3d(Vector3["new"](xs[ix], ys[iy], zs[iz]))
 						if ok then
 							if sp["X"] < min_x then min_x = sp["X"] end
 							if sp["Y"] < min_y then min_y = sp["Y"] end
@@ -5717,9 +5787,7 @@ do
 
 		function preview:set_angle(rad)
 			self["angle"] = rad
-			if self["character"] then
-				self["character"]:PivotTo(CFrame["Angles"](0, rad, 0) * self["base_pivot"])
-			end
+			update_bounds()
 			return self
 		end
 
@@ -5751,8 +5819,10 @@ do
 			if preview["auto_rotate"] then
 				preview["angle"] = (preview["angle"] + dt * preview["rotation_speed"]) % (math["pi"] * 2)
 			end
-			if preview["character"] then
-				preview["character"]:PivotTo(CFrame["Angles"](0, preview["angle"], 0) * preview["base_pivot"])
+			if preview["idle_track"] and not preview["idle_track"]["IsPlaying"] then
+				pcall(function()
+					preview["idle_track"]:Play(0)
+				end)
 			end
 			update_bounds()
 			for i = 1, #render_callbacks do
@@ -5769,6 +5839,12 @@ do
 		end)
 
 		function preview:destroy()
+			if self["idle_track"] then
+				pcall(function()
+					self["idle_track"]:Stop(0)
+				end)
+				self["idle_track"] = nil
+			end
 			if render_conn then
 				render_conn:Disconnect()
 				render_conn = nil
