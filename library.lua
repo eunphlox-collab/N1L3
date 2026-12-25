@@ -9976,7 +9976,9 @@ do
 				settings_section:create_element({
 					["name"] = "panic",
 				}, {
-					["button"] = {},
+					["button"] = {
+						["confirmation"] = true,
+					},
 				})["on_clicked"],
 				function()
 					menu:panic()
