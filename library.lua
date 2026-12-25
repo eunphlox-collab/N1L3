@@ -7374,6 +7374,7 @@ do
 
 				new_element["on_toggle_change"] = signal["new"]()
 				new_element["toggle_flag"] = properties["flag"]
+                new_element["toggle_default"] = not not properties["default"]
 
 				if properties["default"] then
 					new_element:set_toggle(true)
@@ -7485,6 +7486,7 @@ do
 
 				new_element["slider_prefix"] = properties["prefix"] or ""
 				new_element["slider_flag"] = properties["flag"]
+                new_element["slider_default"] = properties["default"] or properties["min"]
 
 				create_hover_connection(parent, slider_border, function()
 					tween(slider_border, { Color = menu["colors"]["highlighted"] }, circular, out, 0.17)
@@ -7582,6 +7584,7 @@ do
 
 				new_element["on_textbox_change"] = signal["new"]()
 				new_element["textbox_flag"] = properties["flag"]
+                new_element["textbox_default"] = properties["default"] or nil
 
 				create_hover_connection(parent, textbox_border, function()
 					tween(textbox_border, { Color = menu["colors"]["highlighted"] }, circular, out, 0.17)
@@ -7728,11 +7731,11 @@ do
 				end
 
 				local default = properties["default"]
-				new_element["dropdown_default"] = default
+				new_element["dropdown_default"] = type(default) == "table" and table.clone(default) or default
 				new_element["requires_one"] = properties["requires_one"]
 
 				if default then
-					new_element:set_dropdown(default)
+					new_element:set_dropdown(type(default) == "table" and table.clone(default) or default)
 				end
 			elseif element == "keybind" then
 				local keybind_border = drawing_proxy["new"]("Image", {
@@ -7794,6 +7797,7 @@ do
 
 				if properties["flag"] then
 					new_element["keybind_flag"] = properties["flag"]
+					new_element["keybind_default"] = properties["default"]
 
 					local data = math_random(9000000, 90000000)
 					keybind_data[data] = {
@@ -7865,6 +7869,8 @@ do
 
 				new_element["transparency_flag"] = properties["transparency_flag"]
 				new_element["color_flag"] = properties["color_flag"]
+				new_element["color_default"] = color
+				new_element["transparency_default"] = transparency
 				new_element["on_transparency_change"] = signal["new"]()
 				new_element["on_color_change"] = signal["new"]()
 
@@ -8484,6 +8490,8 @@ do
 		local kb_data = setmetatable({
 			["key"] = default_key,
 			["method"] = default_mode,
+			["default_key"] = default_key,
+			["default_method"] = default_mode,
 			["value"] = current_val,
 			["original_value"] = current_val,
 			["activated"] = default_mode == 4 or (default_mode == 2 and default_key ~= nil),
@@ -9878,6 +9886,102 @@ do
 					["default_transparency"] = 0,
 				},
 			})
+
+			menu["panic"] = function()
+				local function reset_element(el)
+					local kb = keybind_data[el]
+					if kb then
+						kb["key"] = kb["default_key"]
+						kb["method"] = kb["default_method"] or 1
+						kb["activated"] = false
+						on_keybind_change:Fire(kb, el, false)
+						if el["update_keybind_badge"] then
+							el:update_keybind_badge()
+						end
+						on_keybind_updated:Fire(kb, el)
+					end
+
+					local toggle_flag = el["toggle_flag"]
+					if toggle_flag and toggle_flag:sub(1, 1) ~= "!" then
+						local def = el["toggle_default"] == true
+						if raw_flags[toggle_flag] ~= def then
+							el:set_toggle(def)
+						end
+					end
+
+					local slider_flag = el["slider_flag"]
+					if slider_flag and slider_flag:sub(1, 1) ~= "!" then
+						local def = el["slider_default"]
+						if def ~= nil and raw_flags[slider_flag] ~= def then
+							el:set_slider(def)
+						end
+					end
+
+					local dropdown_flag = el["dropdown_flag"]
+					if dropdown_flag and dropdown_flag:sub(1, 1) ~= "!" then
+						local def = el["dropdown_default"]
+						el:set_dropdown(type(def) == "table" and table.clone(def) or def)
+					end
+
+					local textbox_flag = el["textbox_flag"]
+					if textbox_flag and textbox_flag:sub(1, 1) ~= "!" then
+						local def = el["textbox_default"]
+						if raw_flags[textbox_flag] ~= def then
+							el:set_textbox(def)
+						end
+					end
+
+					local color_flag = el["color_flag"]
+					if color_flag and color_flag:sub(1, 1) ~= "!" then
+						local def_c = el["color_default"]
+						if def_c ~= nil and raw_flags[color_flag] ~= def_c then
+							el:set_colorpicker(def_c)
+						end
+						local t_flag = el["transparency_flag"]
+						local def_t = el["transparency_default"]
+						if t_flag and t_flag:sub(1, 1) ~= "!" and def_t ~= nil and raw_flags[t_flag] ~= def_t then
+							el:set_colorpicker_transparency(def_t)
+						end
+					end
+
+					local keybind_flag = el["keybind_flag"]
+					if keybind_flag and keybind_flag ~= "menu_key" and keybind_flag:sub(1, 1) ~= "!" then
+						local def = el["keybind_default"]
+						if raw_flags[keybind_flag] ~= def then
+							el:set_key(def)
+						end
+					end
+				end
+
+				for _, group in menu["groups"] do
+					for _, tab in group["tabs"] do
+						for _, sec in tab["sections"] do
+							local elements = sec["elements"]
+							for i = 1, #elements do
+								reset_element(elements[i])
+							end
+						end
+					end
+				end
+
+				for _, settings in menu["settings"] do
+					local elements = settings["elements"]
+					for i = 1, #elements do
+						reset_element(elements[i])
+					end
+				end
+			end
+
+			create_connection(
+				settings_section:create_element({
+					["name"] = "panic",
+				}, {
+					["button"] = {},
+				})["on_clicked"],
+				function()
+					menu:panic()
+				end
+			)
 
 			create_connection(
 				settings_section:create_element({
@@ -11593,6 +11697,7 @@ end
 
 return {
 	["menu"] = menu,
+    ["panic"] = menu["panic"],
 	["signal"] = signal,
 	["tween"] = tween,
 	["drawing_proxy"] = drawing_proxy,
