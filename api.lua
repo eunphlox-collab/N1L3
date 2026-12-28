@@ -1,3 +1,11 @@
+if not LPH_OBFUSCATED then
+    LPH_CRASH = function() while true do end end
+    LPH_ENCNUM = function(n) return n end
+    LPH_ENCSTR = function(s) return s end
+    LPH_JIT = function(f) return f end
+    LPH_NO_VIRTUALIZE = function(f) return f end
+    LPH_NO_UPVALUES = function(f) return f end
+  end
     local cloneref = cloneref or function(v) return v end
     local clonefunction = clonefunction or function(v) return v end
     local env = getgenv and getgenv() or getgenv()
