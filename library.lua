@@ -233,87 +233,161 @@ local active_tweens = {
 local tween = nil
 do
 	local sqrt = math["sqrt"]
+	local sin = math["sin"]
+	local cos = math["cos"]
+	local tween_list = {}
+	local tween_count = 0
+
+	local step_tweens = LPH_NO_VIRTUALIZE(function()
+		local now = clock()
+		local i = tween_count
+		while i >= 1 do
+			local job = tween_list[i]
+			local obj = job[1]
+			local prop = job[2]
+			local t = (now - job[5]) * job[6]
+
+			if t >= 1 then
+				obj[prop] = job[4]
+				local bucket = active_tweens[prop]
+				if bucket and bucket[obj] == job then
+					bucket[obj] = nil
+				end
+				tween_list[i] = tween_list[tween_count]
+				tween_list[tween_count] = nil
+				tween_count -= 1
+			else
+				local style = job[7]
+				local a
+				if style == 1 then
+					a = 1 - 2 ^ (-10 * t)
+				elseif style == 2 then
+					a = t * t
+				elseif style == 4 then
+					a = t < 0.5 and (0.5 * sin(t * 3.1415926535))
+						or (0.5 + 0.5 * (1 - cos((t - 0.5) * 3.1415926535)))
+				else
+					local u = t - 1
+					a = sqrt(1 - u * u)
+				end
+
+				local kind = job[8]
+				if kind == 1 then
+					obj[prop] = color3_lerp(job[3], job[4], a)
+				elseif kind == 2 then
+					obj[prop] = udim2_new(
+						job[9] + job[13] * a,
+						job[10] + job[14] * a,
+						job[11] + job[15] * a,
+						job[12] + job[16] * a
+					)
+				else
+					obj[prop] = job[3] + job[9] * a
+				end
+			end
+			i -= 1
+		end
+
+		if tween_count == 0 and active_tweens["_conn"] then
+			active_tweens["_conn"]:Disconnect()
+			active_tweens["_conn"] = nil
+		end
+	end)
 
 	tween = LPH_NO_VIRTUALIZE(function(object, properties, easing_style, _, tween_duration)
-		local start_time = clock()
+		if not object then
+			return
+		end
 
-		local tween_functions = {}
+		local start_time = clock()
+		local instant = not tween_duration or tween_duration <= 0
+		local inv_dur = instant and 1 or (1 / tween_duration)
+		local style_id = easing_style == exponential and 1
+			or easing_style == quad and 2
+			or easing_style == "sine" and 4
+			or 3
 
 		for property, value in properties do
 			local tweens = active_tweens[property]
-			local old_tween = tweens[object]
+			if not tweens then
+				tweens = {}
+				active_tweens[property] = tweens
+			end
 
-			if old_tween then
-				for i = 1, #heartbeat do
-					if heartbeat[i] == old_tween then
-						remove(heartbeat, i)
-						break
+			local old_job = tweens[object]
+			if instant then
+				object[property] = value
+				if old_job then
+					tweens[object] = nil
+					for i = 1, tween_count do
+						if tween_list[i] == old_job then
+							tween_list[i] = tween_list[tween_count]
+							tween_list[tween_count] = nil
+							tween_count -= 1
+							break
+						end
 					end
 				end
+				continue
 			end
 
 			local old_value = object[property]
+			if old_value == nil or (old_value == value and not old_job) then
+				continue
+			end
 
-			if property == "Color" or property == "Color3" or property == "FillColor" or property == "OutlineColor" then
-				tween_functions[property] = function()
-					local t = ((clock() - start_time) / tween_duration)
-					object[property] = color3_lerp(
-						old_value,
-						value,
-						easing_style == exponential and (t == 1 and 1 or 1 - 2 ^ (-10 * t))
-							or easing_style == quad and t ^ 2
-							or sqrt(1 - (t - 1) ^ 2)
-					) or easing_style == "sine" and t < 0.5 and 0.5 * math.sin(clamp(t, 0, 1) * 355 / 113) or 0.5 + 0.5 * (1 - math.cos(
-						(clamp(t, 0, 1) - 0.5) * 355 / 113
-					))
-				end
-			elseif property == "tween_position" or property == "tween_size" then
-				tween_functions[property] = function()
-					local t = ((clock() - start_time) / tween_duration)
-					local tween_value = easing_style == exponential and (t == 1 and 1 or 1 - 2 ^ (-10 * t))
-						or easing_style == quad and t ^ 2
-						or sqrt(1 - (t - 1) ^ 2)
+			local kind = (property == "Color" or property == "Color3" or property == "FillColor" or property == "OutlineColor") and 1
+				or (property == "tween_position" or property == "tween_size") and 2
+				or 3
 
-					local new = (value - old_value)
-					new = udim2_new(
-						new["X"]["Scale"] * tween_value,
-						new["X"]["Offset"] * tween_value,
-						new["Y"]["Scale"] * tween_value,
-						new["Y"]["Offset"] * tween_value
-					)
-
-					object[property] = old_value + new
+			if old_job then
+				old_job[3] = old_value
+				old_job[4] = value
+				old_job[5] = start_time
+				old_job[6] = inv_dur
+				old_job[7] = style_id
+				old_job[8] = kind
+				if kind == 2 then
+					old_job[9] = old_value["X"]["Scale"]
+					old_job[10] = old_value["X"]["Offset"]
+					old_job[11] = old_value["Y"]["Scale"]
+					old_job[12] = old_value["Y"]["Offset"]
+					old_job[13] = value["X"]["Scale"] - old_job[9]
+					old_job[14] = value["X"]["Offset"] - old_job[10]
+					old_job[15] = value["Y"]["Scale"] - old_job[11]
+					old_job[16] = value["Y"]["Offset"] - old_job[12]
+				elseif kind == 3 then
+					old_job[9] = value - old_value
 				end
 			else
-				tween_functions[property] = function()
-					local t = ((clock() - start_time) / tween_duration)
-
-					object[property] = old_value
-						+ (value - old_value)
-							* (easing_style == exponential and (t == 1 and 1 or 1 - 2 ^ (-10 * t)) or easing_style == quad and t ^ 2 or sqrt(
-								1 - (t - 1) ^ 2
-							))
+				local job
+				if kind == 2 then
+					local oxs = old_value["X"]["Scale"]
+					local oxo = old_value["X"]["Offset"]
+					local oys = old_value["Y"]["Scale"]
+					local oyo = old_value["Y"]["Offset"]
+					job = {
+						object, property, old_value, value, start_time, inv_dur, style_id, 2,
+						oxs, oxo, oys, oyo,
+						value["X"]["Scale"] - oxs,
+						value["X"]["Offset"] - oxo,
+						value["Y"]["Scale"] - oys,
+						value["Y"]["Offset"] - oyo,
+					}
+				elseif kind == 3 then
+					job = { object, property, old_value, value, start_time, inv_dur, style_id, 3, value - old_value }
+				else
+					job = { object, property, old_value, value, start_time, inv_dur, style_id, 1 }
 				end
+				tweens[object] = job
+				tween_count += 1
+				tween_list[tween_count] = job
 			end
 		end
 
-		for property, tween in tween_functions do
-			heartbeat[#heartbeat + 1] = tween
-			active_tweens[property][object] = tween
+		if tween_count > 0 and not active_tweens["_conn"] then
+			active_tweens["_conn"] = run_service["Heartbeat"]:Connect(step_tweens)
 		end
-
-		delay(tween_duration, function()
-			for property, tween in tween_functions do
-				for i = 1, #heartbeat do
-					if heartbeat[i] == tween then
-						remove(heartbeat, i)
-
-						object[property] = properties[property]
-						break
-					end
-				end
-			end
-		end)
 	end)
 end
 
@@ -806,10 +880,21 @@ do
 
 		function drawing_proxy:__newindex(property, value)
 			if property == "Position" or property == "tween_position" then
+				local old_pos = rawget(self, "position")
 				self["position"] = value
 				update_proxy_position(self, value)
-				if type(self["size"]) ~= "number" and not self["skip"] and (self["size"]["X"]["Scale"] ~= 0 or self["size"]["Y"]["Scale"] ~= 0) then
-					update_proxy_size(self, self["size"])
+				local sz = rawget(self, "size")
+				if
+					type(sz) ~= "number"
+					and not rawget(self, "skip")
+					and (sz["X"]["Scale"] ~= 0 or sz["Y"]["Scale"] ~= 0)
+					and (
+						value["X"]["Scale"] > 0
+						or value["Y"]["Scale"] > 0
+						or (old_pos and (old_pos["X"]["Scale"] > 0 or old_pos["Y"]["Scale"] > 0))
+					)
+				then
+					update_proxy_size(self, sz)
 				end
 			elseif property == "Parent" then
 				if value then
@@ -834,6 +919,9 @@ do
 					update_proxy_size(self, self["size"])
 				end
 			elseif property == "Visible" then
+				if rawget(self, "visible") == value and rawget(self, "object")["Visible"] == value then
+					return
+				end
 				self["visible"] = value
 				update_proxy_visibility(self, value)
 			elseif property == "Size" and type(value) == "number" then
@@ -965,6 +1053,9 @@ do
 	end
 
 	ui_state["create_glow"] = function(target, blur, spread, strength)
+		if strength == 0 then
+			return nil
+		end
 		local parent_obj = type(target["object"]) == "table" and rawget(target["object"], "__OBJECT")
 		if not parent_obj then
 			return nil
@@ -4511,14 +4602,25 @@ do
 		end
 	end)
 
-	local handle_hover = LPH_JIT_MAX(function()
+	local handle_hover = LPH_NO_VIRTUALIZE(function()
+		if user_input_service["MouseIconEnabled"] then
+			user_input_service["MouseIconEnabled"] = false
+		end
+		if user_input_service["MouseBehavior"] ~= Enum["MouseBehavior"]["Default"] then
+			user_input_service["MouseBehavior"] = Enum["MouseBehavior"]["Default"]
+		end
+
 		local mouse_position = get_mouse_location(user_input_service)
 		local mouse_position_x = mouse_position["X"]
 		local mouse_position_y = mouse_position["Y"]
 
-		cursor["Position"] = udim2_new(0, mouse_position["X"] * menu["ui_scale"], 0, mouse_position["Y"] * menu["ui_scale"])
-		user_input_service["MouseIconEnabled"] = false
-		user_input_service["MouseBehavior"] = Enum["MouseBehavior"]["Default"]
+		if ui_state["last_mx"] == mouse_position_x and ui_state["last_my"] == mouse_position_y then
+			return
+		end
+		ui_state["last_mx"] = mouse_position_x
+		ui_state["last_my"] = mouse_position_y
+
+		cursor["Position"] = udim2_new(0, mouse_position_x * menu["ui_scale"], 0, mouse_position_y * menu["ui_scale"])
 
 		local connections = searching and hover_connections[search_out]
 			or actives["colorpicker"] and hover_connections[colorpicker_border]
@@ -5017,7 +5119,8 @@ do
 				Enum["UserInputType"]["MouseWheel"]
 			)
 
-			hovering = create_connection(mouse["Move"], handle_hover)
+			ui_state["last_mx"] = nil
+			hovering = create_connection(run_service["RenderStepped"], handle_hover)
 		end
 	end)
 
@@ -5146,6 +5249,9 @@ do
 			local should_show = menu_open and actives["tab"] == p["tab"] and p["tab"]["active_subtab"] == p["subtab"]
 			if should_show ~= p["visible"] or instant then
 				p["visible"] = should_show
+				if p["set_running"] then
+					p["set_running"](should_show)
+				end
 				if should_show then
 					if not p["dragged"] then
 						p["border"]["Position"] = udim2_new(
@@ -5347,6 +5453,7 @@ do
 
 		local render_callbacks = {}
 
+		local last_rx, last_ry, last_rw, last_rh = nil, nil, nil, nil
 		local function sync_viewport_rect()
 			if not viewport or not overlay or not target_gui or typeof(inside_obj) ~= "Instance" then
 				return
@@ -5357,18 +5464,16 @@ do
 			local pad_x = floor(6 * s + 0.5)
 			local pad_top = floor(12 * s + 0.5)
 			local pad_bot = floor(6 * s + 0.5)
-			local pos = udim2_new(
-				0,
-				abs_pos["X"] - gui_origin["X"] + pad_x,
-				0,
-				abs_pos["Y"] - gui_origin["Y"] + pad_top
-			)
-			local sz = udim2_new(
-				0,
-				math["max"](1, abs_sz["X"] - pad_x * 2),
-				0,
-				math["max"](1, abs_sz["Y"] - pad_top - pad_bot)
-			)
+			local rx = abs_pos["X"] - gui_origin["X"] + pad_x
+			local ry = abs_pos["Y"] - gui_origin["Y"] + pad_top
+			local rw = math["max"](1, abs_sz["X"] - pad_x * 2)
+			local rh = math["max"](1, abs_sz["Y"] - pad_top - pad_bot)
+			if rx == last_rx and ry == last_ry and rw == last_rw and rh == last_rh then
+				return
+			end
+			last_rx, last_ry, last_rw, last_rh = rx, ry, rw, rh
+			local pos = udim2_new(0, rx, 0, ry)
+			local sz = udim2_new(0, rw, 0, rh)
 			viewport["Position"] = pos
 			viewport["Size"] = sz
 			overlay["Position"] = pos
@@ -5465,45 +5570,42 @@ do
 			["RightFoot"] = true,
 		}
 
+		local body_parts = {}
+		local math_abs = math["abs"]
+		local cached_inset = gui_service:GetGuiInset()
 		local function get_body_bounds(model)
-			local min_v = Vector3["new"](math["huge"], math["huge"], math["huge"])
-			local max_v = Vector3["new"](-math["huge"], -math["huge"], -math["huge"])
-			local count = 0
-			for _, p in model:GetChildren() do
-				if p:IsA("BasePart") and core_parts[p["Name"]] then
-					count += 1
-					local cf = p["CFrame"]
-					local hs = p["Size"] * 0.5
-					for sx = -1, 1, 2 do
-						for sy = -1, 1, 2 do
-							for sz = -1, 1, 2 do
-								local w = cf:PointToWorldSpace(Vector3["new"](sx * hs["X"], sy * hs["Y"], sz * hs["Z"]))
-								min_v = Vector3["new"](
-									math["min"](min_v["X"], w["X"]),
-									math["min"](min_v["Y"], w["Y"]),
-									math["min"](min_v["Z"], w["Z"])
-								)
-								max_v = Vector3["new"](
-									math["max"](max_v["X"], w["X"]),
-									math["max"](max_v["Y"], w["Y"]),
-									math["max"](max_v["Z"], w["Z"])
-								)
-							end
-						end
-					end
-				end
+			local min_x, min_y, min_z = math["huge"], math["huge"], math["huge"]
+			local max_x, max_y, max_z = -math["huge"], -math["huge"], -math["huge"]
+			local count = #body_parts
+			for i = 1, count do
+				local p = body_parts[i]
+				local cx, cy, cz, r00, r01, r02, r10, r11, r12, r20, r21, r22 = p["CFrame"]:GetComponents()
+				local sz = p["Size"]
+				local hx, hy, hz = sz["X"] * 0.5, sz["Y"] * 0.5, sz["Z"] * 0.5
+				local ex = math_abs(r00) * hx + math_abs(r01) * hy + math_abs(r02) * hz
+				local ey = math_abs(r10) * hx + math_abs(r11) * hy + math_abs(r12) * hz
+				local ez = math_abs(r20) * hx + math_abs(r21) * hy + math_abs(r22) * hz
+				if cx - ex < min_x then min_x = cx - ex end
+				if cy - ey < min_y then min_y = cy - ey end
+				if cz - ez < min_z then min_z = cz - ez end
+				if cx + ex > max_x then max_x = cx + ex end
+				if cy + ey > max_y then max_y = cy + ey end
+				if cz + ez > max_z then max_z = cz + ez end
 			end
 			if count > 0 then
-				return (min_v + max_v) * 0.5, max_v - min_v, min_v, max_v
+				return Vector3["new"]((min_x + max_x) * 0.5, (min_y + max_y) * 0.5, (min_z + max_z) * 0.5),
+					Vector3["new"](max_x - min_x, max_y - min_y, max_z - min_z),
+					min_x, min_y, min_z, max_x, max_y, max_z
 			end
 			local box_cf, box_size = model:GetBoundingBox()
-			local clamped = Vector3["new"](
-				clamp(box_size["X"], 2, 6),
-				clamp(box_size["Y"], 4, 8),
-				clamp(box_size["Z"], 1.5, 4)
-			)
-			local half = clamped * 0.5
-			return box_cf["Position"], clamped, box_cf["Position"] - half, box_cf["Position"] + half
+			local pos = box_cf["Position"]
+			local bx = clamp(box_size["X"], 2, 6)
+			local by = clamp(box_size["Y"], 4, 8)
+			local bz = clamp(box_size["Z"], 1.5, 4)
+			return pos,
+				Vector3["new"](bx, by, bz),
+				pos["X"] - bx * 0.5, pos["Y"] - by * 0.5, pos["Z"] - bz * 0.5,
+				pos["X"] + bx * 0.5, pos["Y"] + by * 0.5, pos["Z"] + bz * 0.5
 		end
 
 		local function load_character(target)
@@ -5513,6 +5615,7 @@ do
 				end)
 				preview["idle_track"] = nil
 			end
+			table.clear(body_parts)
 			if preview["character"] then
 				preview["character"]:Destroy()
 				preview["character"] = nil
@@ -5657,6 +5760,11 @@ do
 				end
 			end
 
+			for _, p in clone:GetChildren() do
+				if p:IsA("BasePart") and core_parts[p["Name"]] then
+					body_parts[#body_parts + 1] = p
+				end
+			end
 			local _, box_size = get_body_bounds(clone)
 			preview["character"] = clone
 			preview["box_size"] = box_size
@@ -5675,52 +5783,61 @@ do
 				return
 			end
 
-			local center, _, min_v, max_v = get_body_bounds(char)
-			cam["FieldOfView"] = preview["camera_fov"] or 40
+			cached_inset = gui_service:GetGuiInset()
+			local center, _, x1, y1, z1, x2, y2, z2 = get_body_bounds(char)
+			local fov = preview["camera_fov"] or 40
+			cam["FieldOfView"] = fov
 			local bs = preview["box_size"]
-			local tan_half = math["tan"](math["rad"](cam["FieldOfView"]) * 0.5)
+			local tan_half = math["tan"](math["rad"](fov) * 0.5)
 			local aspect = vs["X"] / vs["Y"]
 			local dist_y = (bs["Y"] / 0.50 * 0.5) / tan_half
 			local dist_x = (math["max"](bs["X"], bs["Z"]) / 0.50 * 0.5) / (tan_half * aspect)
 			local dist = preview["camera_distance"] or math["max"](dist_y, dist_x, 6.5)
 			local off = preview["camera_offset"] or Vector3["new"](0, 0, 0)
 
-			cam["CFrame"] = CFrame["new"](center + off)
+			local cam_cf = CFrame["new"](center + off)
 				* CFrame["Angles"](0, -preview["angle"], 0)
 				* CFrame["new"](0, 0, dist)
+			cam["CFrame"] = cam_cf
 
-			local xs = { min_v["X"], max_v["X"] }
-			local ys = { min_v["Y"], max_v["Y"] }
-			local zs = { min_v["Z"], max_v["Z"] }
+			local inv_tan_x = 1 / (tan_half * aspect)
+			local inv_tan_y = 1 / tan_half
+			local vsx, vsy = vs["X"], vs["Y"]
+			local abs_pos = viewport["AbsolutePosition"]
+			local ox = abs_pos["X"] + cached_inset["X"]
+			local oy = abs_pos["Y"] + cached_inset["Y"]
 
-			local min_x, min_y = math["huge"], math["huge"]
-			local max_x, max_y = -math["huge"], -math["huge"]
 			local min_lx, min_ly = math["huge"], math["huge"]
-			for ix = 1, 2 do
-				for iy = 1, 2 do
-					for iz = 1, 2 do
-						local sp, ok, _, lp = project_3d(Vector3["new"](xs[ix], ys[iy], zs[iz]))
-						if ok then
-							if sp["X"] < min_x then min_x = sp["X"] end
-							if sp["Y"] < min_y then min_y = sp["Y"] end
-							if sp["X"] > max_x then max_x = sp["X"] end
-							if sp["Y"] > max_y then max_y = sp["Y"] end
-							if lp["X"] < min_lx then min_lx = lp["X"] end
-							if lp["Y"] < min_ly then min_ly = lp["Y"] end
+			local max_lx, max_ly = -math["huge"], -math["huge"]
+			for ix = 0, 1 do
+				local px = ix == 0 and x1 or x2
+				for iy = 0, 1 do
+					local py = iy == 0 and y1 or y2
+					for iz = 0, 1 do
+						local pz = iz == 0 and z1 or z2
+						local lp = cam_cf:PointToObjectSpace(Vector3["new"](px, py, pz))
+						local depth = -lp["Z"]
+						if depth > 0.01 then
+							local lx = (lp["X"] / depth * inv_tan_x * 0.5 + 0.5) * vsx
+							local ly = (0.5 - lp["Y"] / depth * inv_tan_y * 0.5) * vsy
+							if lx < min_lx then min_lx = lx end
+							if ly < min_ly then min_ly = ly end
+							if lx > max_lx then max_lx = lx end
+							if ly > max_ly then max_ly = ly end
 						end
 					end
 				end
 			end
 
-			if min_x == math["huge"] then
+			if min_lx == math["huge"] then
 				b["visible"] = false
 				return
 			end
 
-			local bw = math["max"](1, floor(max_x - min_x + 0.5))
-			local bh = math["max"](1, floor(max_y - min_y + 0.5))
-			local bx = floor(min_x + 0.5)
-			local by = floor(min_y + 0.5)
+			local bw = math["max"](1, floor(max_lx - min_lx + 0.5))
+			local bh = math["max"](1, floor(max_ly - min_ly + 0.5))
+			local bx = floor(ox + min_lx + 0.5)
+			local by = floor(oy + min_ly + 0.5)
 			local cx = floor(bx + bw * 0.5 + 0.5)
 			local cy = floor(by + bh * 0.5 + 0.5)
 
@@ -5801,11 +5918,8 @@ do
 			end
 		end
 
-		local render_conn = create_connection(run_service["RenderStepped"], function(dt)
-			if not preview["visible"] then
-				preview["bounds"]["visible"] = false
-				return
-			end
+		local render_conn = nil
+		local function on_render_step(dt)
 			sync_viewport_rect()
 			if preview["auto_rotate"] then
 				preview["angle"] = (preview["angle"] + dt * preview["rotation_speed"]) % (math["pi"] * 2)
@@ -5819,7 +5933,21 @@ do
 			for i = 1, #render_callbacks do
 				render_callbacks[i](preview, dt, preview["bounds"])
 			end
-		end)
+		end
+
+		preview["set_running"] = function(active)
+			if active then
+				if not render_conn then
+					render_conn = run_service["RenderStepped"]:Connect(on_render_step)
+				end
+			else
+				if render_conn then
+					render_conn:Disconnect()
+					render_conn = nil
+				end
+				preview["bounds"]["visible"] = false
+			end
+		end
 
 		local char_conn = create_connection(local_player["CharacterAdded"], function()
 			delay(0.5, function()
@@ -11586,6 +11714,11 @@ do
 				end
 			end
 
+			if active_tweens["_conn"] then
+				active_tweens["_conn"]:Disconnect()
+				active_tweens["_conn"] = nil
+			end
+
 			for i = 1, #connections do
 				connections[i]:Disconnect()
 			end
@@ -11651,24 +11784,14 @@ do
 		)
 
 		create_connection(
-			run_service["RenderStepped"],
-			LPH_NO_VIRTUALIZE(function()
-				if menu_open then
-					if user_input_service["MouseIconEnabled"] then
-						user_input_service["MouseIconEnabled"] = false
-					end
-					if user_input_service["MouseBehavior"] ~= Enum["MouseBehavior"]["Default"] then
-						user_input_service["MouseBehavior"] = Enum["MouseBehavior"]["Default"]
-					end
-				end
-			end)
-		)
-
-		create_connection(
 			run_service["Heartbeat"],
 			LPH_NO_VIRTUALIZE(function(dt)
-				for i = 1, #heartbeat do
-					spawn(heartbeat[i], dt)
+				local n = #heartbeat
+				if n == 0 then
+					return
+				end
+				for i = 1, n do
+					heartbeat[i](dt)
 				end
 			end)
 		)
