@@ -9913,7 +9913,7 @@ do
 			}, {
 				["toggle"] = {
 					["default"] = false,
-					["flag"] = "!auto_load",
+					["flag"] = "auto_load",
 				},
 			})
 
@@ -9932,16 +9932,17 @@ do
 			end)
 
 			create_connection(menu_references["auto_load"]["on_toggle_change"], function(bool)
-				if ui_state["unloading"] then
-					return
-				end
-				local changed = menu["auto_load"] ~= bool
-				menu["auto_load"] = bool
-				getgenv()["_auto_load"] = bool
-				if changed then
-					ui_state["save_data"]()
-				end
-			end)
+    		    if ui_state["unloading"] then
+         		    return
+     		    end
+     		    local changed = menu["auto_load"] ~= bool
+      		    menu["auto_load"] = bool
+       		    getgenv()["_auto_load"] = bool
+      		    if changed then
+        		     menu["saved"] = true
+                     ui_state["save_data"]()
+                end
+           end)
 
 			create_connection(menu_references["hide_on_load"]["on_toggle_change"], function(bool)
 				menu["hide_on_load"] = bool
@@ -9982,7 +9983,7 @@ do
 					end
 
 					local toggle_flag = el["toggle_flag"]
-					if toggle_flag and toggle_flag:sub(1, 1) ~= "!" then
+   				    if toggle_flag and toggle_flag ~= "auto_load" and toggle_flag:sub(1, 1) ~= "!" then
 						local def = el["toggle_default"] == true
 						if raw_flags[toggle_flag] ~= def then
 							el:set_toggle(def)
