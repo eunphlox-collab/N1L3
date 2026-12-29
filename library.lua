@@ -349,6 +349,7 @@ local menu = {
 	groups = {},
 	favorites = {},
 	autoload = nil,
+	auto_load = false,
 	width = getgenv().menu_width or 575,
 	height = getgenv().menu_height or 450,
 	ui_blur = true,
@@ -955,6 +956,7 @@ do
 				["favorites"] = menu["favorites"],
 				["theme"] = menu["theme"],
 				["hide_on_load"] = menu["hide_on_load"],
+				["auto_load"] = menu["auto_load"],
 				["ui_blur"] = menu["ui_blur"],
 				["ui_background"] = menu["ui_background"],
 				["autoload"] = menu["autoload"],
@@ -2312,18 +2314,7 @@ do
 
 		if menu["saved"] then
 			menu["saved"] = false
-			writefile(
-				file_path .. "/data.dat",
-				http_service:JSONEncode({
-					["notifications"] = do_notifications,
-					["favorites"] = menu["favorites"],
-					["theme"] = menu["theme"],
-					["hide_on_load"] = menu["hide_on_load"],
-					["ui_blur"] = menu["ui_blur"],
-					["ui_background"] = menu["ui_background"],
-					["autoload"] = menu["autoload"],
-				})
-			)
+			ui_state["save_data"]()
 		end
 	end
 
@@ -9849,6 +9840,15 @@ do
 				},
 			})
 
+			menu_references["auto_load"] = settings_section:create_element({
+				["name"] = "auto load",
+			}, {
+				["toggle"] = {
+					["default"] = false,
+					["flag"] = "!auto_load",
+				},
+			})
+
 			menu_references["hide_on_load"] = settings_section:create_element({
 				["name"] = "hide on load",
 			}, {
@@ -9861,6 +9861,18 @@ do
 			create_connection(menu_references["notifications"]["on_toggle_change"], function(bool)
 				do_notifications = bool
 				menu["saved"] = true
+			end)
+
+			create_connection(menu_references["auto_load"]["on_toggle_change"], function(bool)
+				if ui_state["unloading"] then
+					return
+				end
+				local changed = menu["auto_load"] ~= bool
+				menu["auto_load"] = bool
+				getgenv()["_auto_load"] = bool
+				if changed then
+					ui_state["save_data"]()
+				end
 			end)
 
 			create_connection(menu_references["hide_on_load"]["on_toggle_change"], function(bool)
@@ -11546,6 +11558,7 @@ do
 
 		env["_JUJU"] = function()
 			env["_JUJU"] = nil
+			ui_state["unloading"] = true
 
 			for _, group in menu["groups"] do
 				for _, tab in group["tabs"] do
@@ -11667,6 +11680,8 @@ do
 		end)
 
 		if s and data then
+			menu["auto_load"] = data["auto_load"] or false
+			getgenv()["_auto_load"] = menu["auto_load"]
 			menu["hide_on_load"] = data["hide_on_load"] or false
 			menu["ui_blur"] = data["ui_blur"] == nil and true or data["ui_blur"]
 			menu["ui_background"] = data["ui_background"] == nil and true or data["ui_background"]
@@ -11682,6 +11697,7 @@ do
 			menu["autoload"] = data["autoload"] or nil
 			do_notifications = data["notifications"] or data["notifications"] == nil or false
 			menu_references["notifications"]:set_toggle(do_notifications)
+			menu_references["auto_load"]:set_toggle(menu["auto_load"])
 			menu_references["hide_on_load"]:set_toggle(menu["hide_on_load"])
 
 			if data["theme"] then
@@ -11692,14 +11708,16 @@ do
 				menu_references["config_list"]:add_icon(data["autoload"], autoload)
 			end
 		else
+			menu["auto_load"] = false
+			getgenv()["_auto_load"] = false
 			ui_state["save_data"]()
 		end
 	end
 end
 
-return {
+return setmetatable({
 	["menu"] = menu,
-    ["panic"] = menu["panic"],
+	["panic"] = menu["panic"],
 	["signal"] = signal,
 	["tween"] = tween,
 	["drawing_proxy"] = drawing_proxy,
@@ -11713,4 +11731,10 @@ return {
 	["heartbeat"] = heartbeat,
 	["addon_data"] = addon_data,
 	["menu_references"] = menu_references,
-}
+}, {
+	__index = function(_, key)
+		if key == "_auto_load" or key == "auto_load" then
+			return menu["auto_load"]
+		end
+	end,
+})
