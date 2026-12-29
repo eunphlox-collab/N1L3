@@ -1035,22 +1035,22 @@ do
 	end
 
 	ui_state["update_bg_color"]()
-
-    ui_state["save_data"] = function()
-        writefile(
-            file_path .. "/data.dat",
-            http_service:JSONEncode({
-                ["notifications"] = do_notifications,
-                ["favorites"] = menu["favorites"],
-                ["theme"] = menu["theme"],
-                ["hide_on_load"] = menu["hide_on_load"],
-                ["auto_load"] = menu["auto_load"],
-                ["ui_blur"] = menu["ui_blur"],
-                ["ui_background"] = menu["ui_background"],
-                ["autoload"] = menu["autoload"],
-            })
-        )
-    end
+	
+	ui_state["save_data"] = function()
+		writefile(
+			file_path .. "/data.dat",
+			http_service:JSONEncode({
+				["notifications"] = do_notifications,
+				["favorites"] = menu["favorites"],
+				["theme"] = menu["theme"],
+				["hide_on_load"] = menu["hide_on_load"],
+				["auto_load"] = menu["auto_load"],
+				["ui_blur"] = menu["ui_blur"],
+				["ui_background"] = menu["ui_background"],
+				["autoload"] = menu["autoload"],
+			})
+		)
+	end
 
 	ui_state["create_glow"] = function(target, blur, spread, strength)
 		if strength == 0 then
@@ -1855,14 +1855,36 @@ do
 					menu["theme"] = theme
 					if not silent then
 						menu["new_notification"]("loaded theme " .. theme, 1)
-						ui_state["save_data"]()
+						writefile(
+							file_path .. "/data.dat",
+							http_service:JSONEncode({
+								["notifications"] = do_notifications,
+								["favorites"] = menu["favorites"],
+								["theme"] = menu["theme"],
+								["hide_on_load"] = menu["hide_on_load"],
+								["ui_blur"] = menu["ui_blur"],
+								["ui_background"] = menu["ui_background"],
+								["autoload"] = menu["autoload"],
+							})
+						)
 					end
 				else
 					menu["new_notification"]("failed to load theme " .. theme, 3)
 				end
 			else
 				menu["theme"] = ""
-				ui_state["save_data"]()
+				writefile(
+					file_path .. "/data.dat",
+					http_service:JSONEncode({
+						["notifications"] = do_notifications,
+						["favorites"] = menu["favorites"],
+						["theme"] = menu["theme"],
+						["hide_on_load"] = menu["hide_on_load"],
+						["ui_blur"] = menu["ui_blur"],
+						["ui_background"] = menu["ui_background"],
+						["autoload"] = menu["autoload"],
+					})
+				)
 			end
 		end
 	end
@@ -3466,7 +3488,15 @@ do
 					active["favorited"] = true
 					active["parent"]:add_icon(active["drawings"]["text"]["Text"], star)
 
-					ui_state["save_data"]()
+					writefile(
+						file_path .. "/data.dat",
+						http_service:JSONEncode({
+							["notifications"] = do_notifications,
+							["favorites"] = menu["favorites"],
+							["theme"] = menu["theme"],
+							["autoload"] = menu["autoload"],
+						})
+					)
 				end
 
 				close_context()
@@ -3488,7 +3518,15 @@ do
 					active["parent"]:remove_icon(active["drawings"]["text"]["Text"], star)
 					menu["saved"] = true
 
-					ui_state["save_data"]()
+					writefile(
+						file_path .. "/data.dat",
+						http_service:JSONEncode({
+							["notifications"] = do_notifications,
+							["favorites"] = menu["favorites"],
+							["theme"] = menu["theme"],
+							["autoload"] = menu["autoload"],
+						})
+					)
 				end
 
 				close_context()
@@ -3589,7 +3627,18 @@ do
 					active["parent"]:add_icon(active["drawings"]["text"]["Text"], autoload)
 
 					writefile(file_path .. "/configs/autoload.txt", name)
-					ui_state["save_data"]()
+					writefile(
+						file_path .. "/data.dat",
+						http_service:JSONEncode({
+							["notifications"] = do_notifications,
+							["favorites"] = menu["favorites"],
+							["theme"] = menu["theme"],
+							["hide_on_load"] = menu["hide_on_load"],
+							["ui_blur"] = menu["ui_blur"],
+							["ui_background"] = menu["ui_background"],
+							["autoload"] = menu["autoload"],
+						})
+					)
 				end
 
 				close_context()
@@ -3613,7 +3662,18 @@ do
 						delfile(file_path .. "/configs/autoload.txt")
 					end
 
-					ui_state["save_data"]()
+					writefile(
+						file_path .. "/data.dat",
+						http_service:JSONEncode({
+							["notifications"] = do_notifications,
+							["favorites"] = menu["favorites"],
+							["theme"] = menu["theme"],
+							["hide_on_load"] = menu["hide_on_load"],
+							["ui_blur"] = menu["ui_blur"],
+							["ui_background"] = menu["ui_background"],
+							["autoload"] = menu["autoload"],
+						})
+					)
 				end
 
 				close_context()
@@ -11128,7 +11188,18 @@ do
 					end
 					if menu["theme"] == selected_theme then
 						menu["theme"] = ""
-						ui_state["save_data"]()
+						writefile(
+							file_path .. "/data.dat",
+							http_service:JSONEncode({
+								["notifications"] = do_notifications,
+								["favorites"] = menu["favorites"],
+								["theme"] = menu["theme"],
+								["hide_on_load"] = menu["hide_on_load"],
+								["ui_blur"] = menu["ui_blur"],
+				                ["ui_background"] = menu["ui_background"],
+								["autoload"] = menu["autoload"],
+							})
+						)
 					end
 					menu["new_notification"]("successfully deleted theme " .. selected_theme, 1)
 				end
@@ -11498,7 +11569,18 @@ do
 					end
 					config_list:add_icon(selected_config, autoload)
 
-					ui_state["save_data"]()
+					writefile(
+						file_path .. "/data.dat",
+						http_service:JSONEncode({
+							["notifications"] = do_notifications,
+							["favorites"] = menu["favorites"],
+							["theme"] = menu["theme"],
+							["hide_on_load"] = menu["hide_on_load"],
+							["ui_blur"] = menu["ui_blur"],
+							["ui_background"] = menu["ui_background"],
+							["autoload"] = menu["autoload"],
+						})
+					)
 
 					menu["new_notification"]("set autoload config to " .. selected_config, 1)
 				end
@@ -11514,7 +11596,17 @@ do
 				end
 				menu["autoload"] = nil
 
-				ui_state["save_data"]()
+				writefile(
+					file_path .. "/data.dat",
+					http_service:JSONEncode({
+						["notifications"] = do_notifications,
+						["favorites"] = menu["favorites"],
+						["theme"] = menu["theme"],
+						["hide_on_load"] = menu["hide_on_load"],
+						["ui_blur"] = menu["ui_blur"],
+						["ui_background"] = menu["ui_background"],
+					})
+				)
 
 				menu["new_notification"]("reset autoload config", 1)
 			end)
