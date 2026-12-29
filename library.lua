@@ -11705,8 +11705,11 @@ do
 				if n == 0 then
 					return
 				end
-				for i = 1, n do
-					heartbeat[i](dt)
+				for i = n, 1, -1 do
+					local fn = heartbeat[i]
+					if fn then
+						fn(dt)
+					end
 				end
 			end)
 		)
