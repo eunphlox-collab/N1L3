@@ -1035,8 +1035,22 @@ do
 	end
 
 	ui_state["update_bg_color"]()
-	
-	ui_state["save_data"]()
+
+    ui_state["save_data"] = function()
+        writefile(
+            file_path .. "/data.dat",
+            http_service:JSONEncode({
+                ["notifications"] = do_notifications,
+                ["favorites"] = menu["favorites"],
+                ["theme"] = menu["theme"],
+                ["hide_on_load"] = menu["hide_on_load"],
+                ["auto_load"] = menu["auto_load"],
+                ["ui_blur"] = menu["ui_blur"],
+                ["ui_background"] = menu["ui_background"],
+                ["autoload"] = menu["autoload"],
+            })
+        )
+    end
 
 	ui_state["create_glow"] = function(target, blur, spread, strength)
 		if strength == 0 then
