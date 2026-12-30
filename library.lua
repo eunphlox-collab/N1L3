@@ -9202,9 +9202,19 @@ do
 			return list
 		end
 
+		local function is_valid_config_name(name)
+			if type(name) ~= "string" or #name == 0 or name:match("^%s*$") then
+				return false
+			end
+			if name:find("[/\\:%*%?\"<>|]") or name:find("%.%.") or name:sub(-1) == "." then
+				return false
+			end
+			return true
+		end
+
 		menu.save_config = LPH_JIT(function(name)
-			if string["find"](name, "%/") or string["find"](name, "%.") then
-				return
+			if not is_valid_config_name(name) then
+				return false
 			end
 
 			local path = file_path .. "/configs/" .. name .. ".cfg"
@@ -9283,6 +9293,7 @@ do
 			config["type"] = is_rage and "rage" or "legit"
 
 			writefile(path, encrypt(http_service:JSONEncode(config), "^^^^^^^^^^^^^^^^^^^^"))
+			return true
 		end)
 
 		menu["get_config_data"] = LPH_JIT(function(data)
@@ -9300,7 +9311,7 @@ do
 		end)
 
 		menu["load_config"] = LPH_JIT_MAX(function(name)
-			if string["find"](name, "%/") or string["find"](name, "%.") then
+			if not is_valid_config_name(name) then
 				return
 			end
 
@@ -11371,14 +11382,26 @@ do
 
 				if selected_config and tostring(selected_config) and #selected_config > 0 then
 					config_cache[selected_config] = nil
-					menu["save_config"](selected_config)
+					if not menu["save_config"](selected_config) then
+						menu["new_notification"]("invalid config name " .. selected_config, 3)
+						return
+					end
 
-					config_list:add_item({
-						["text"] = selected_config,
-						["icons"] = {
-							config_image_data,
-						},
-					})
+					local exists = false
+					for _, el in config_list["elements"] do
+						if el["name"] == selected_config then
+							exists = true
+							break
+						end
+					end
+					if not exists then
+						config_list:add_item({
+							["text"] = selected_config,
+							["icons"] = {
+								config_image_data,
+							},
+						})
+					end
 
 					menu["new_notification"]("successfully created config " .. selected_config, 1)
 				end
@@ -11410,12 +11433,15 @@ do
 			end)
 
 			create_connection(delete_config["on_clicked"], function()
-				local selected_config = config_list["selected"]["name"]
+				local selected_config = config_list["selected"] and config_list["selected"]["name"]
 
 				if selected_config and tostring(selected_config) and #selected_config > 0 then
 					config_cache[selected_config] = nil
 					config_list:remove_item(selected_config)
-					delfile(file_path .. "/configs/" .. selected_config .. ".cfg")
+					local path = file_path .. "/configs/" .. selected_config .. ".cfg"
+					if isfile(path) then
+						delfile(path)
+					end
 					menu["new_notification"]("successfully deleted config " .. selected_config, 1)
 				end
 			end)
