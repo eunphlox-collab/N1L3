@@ -6197,7 +6197,7 @@ do
 			["Visible"] = false,
 			["no_clip"] = true,
 		})
-		new_tab["subtab_line_glow"] = ui_state["create_glow"](new_tab["subtab_line"], 14, 2, 2.5)
+		new_tab["subtab_line_glow"] = ui_state["create_glow"](new_tab["subtab_line"], 16, 3, 2.5)
 
 		new_tab["set_active_subtab"] = function(tab_self, subtab)
 			if not subtab or tab_self["active_subtab"] == subtab then
@@ -9914,10 +9914,6 @@ do
 				["toggle"] = {
 					["default"] = false,
 					["flag"] = "custom_kick_screen",
-				},
-				["textbox"] = {
-					["flag"] = "custom_kick_screen_background",
-					["default"] = "2.png",
 				},
 				["colorpicker"] = {
 					["color_flag"] = "custom_kick_screen_color",
