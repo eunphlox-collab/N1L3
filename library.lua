@@ -4528,8 +4528,12 @@ do
 		local mouse_position_y = mouse_position["Y"]
 
 		cursor["Position"] = udim2_new(0, mouse_position["X"] * menu["ui_scale"], 0, mouse_position["Y"] * menu["ui_scale"])
-		user_input_service["MouseIconEnabled"] = false
-		user_input_service["MouseBehavior"] = Enum["MouseBehavior"]["Default"]
+        if user_input_service["MouseIconEnabled"] or user_input_service["MouseBehavior"] ~= Enum["MouseBehavior"]["Default"] then
+            ui_state["setting_mouse"] = true
+            user_input_service["MouseIconEnabled"] = false
+            user_input_service["MouseBehavior"] = Enum["MouseBehavior"]["Default"]
+            ui_state["setting_mouse"] = false
+        end
 
 		local connections = searching and hover_connections[search_out]
 			or actives["colorpicker"] and hover_connections[colorpicker_border]
@@ -4838,25 +4842,27 @@ do
 		tween(cursor, transparency, exponential, out, 0.18)
 
 		local mouse_position = get_mouse_location(user_input_service)
-		if menu_open then
-			ui_state["saved_mouse_icon"] = user_input_service["MouseIconEnabled"]
-			ui_state["saved_mouse_behavior"] = user_input_service["MouseBehavior"]
-			ui_state["blocker_button"]["Visible"] = true
-			user_input_service["MouseIconEnabled"] = false
-			user_input_service["MouseBehavior"] = Enum["MouseBehavior"]["Default"]
-		else
-			ui_state["blocker_button"]["Visible"] = false
-			if not a then
-				if ui_state["saved_mouse_icon"] ~= nil then
-					user_input_service["MouseIconEnabled"] = ui_state["saved_mouse_icon"]
-					ui_state["saved_mouse_icon"] = nil
-				end
-				if ui_state["saved_mouse_behavior"] ~= nil then
-					user_input_service["MouseBehavior"] = ui_state["saved_mouse_behavior"]
-					ui_state["saved_mouse_behavior"] = nil
-				end
-			end
-		end
+        if menu_open then
+            ui_state["saved_mouse_icon"] = user_input_service["MouseIconEnabled"]
+            ui_state["blocker_button"]["Visible"] = true
+            ui_state["setting_mouse"] = true
+            user_input_service["MouseIconEnabled"] = false
+            user_input_service["MouseBehavior"] = Enum["MouseBehavior"]["Default"]
+            ui_state["setting_mouse"] = false
+        else
+            ui_state["blocker_button"]["Visible"] = false
+            if not a then
+                ui_state["setting_mouse"] = true
+                if ui_state["saved_mouse_icon"] ~= nil then
+                    user_input_service["MouseIconEnabled"] = ui_state["saved_mouse_icon"]
+                    ui_state["saved_mouse_icon"] = nil
+                end
+                user_input_service["MouseBehavior"] = Enum["MouseBehavior"]["Default"]
+                ui_state["setting_mouse"] = false
+            else
+                ui_state["saved_mouse_icon"] = nil
+            end
+        end
 		cursor["Position"] = udim2_new(0, mouse_position["X"] * menu["ui_scale"], 0, mouse_position["Y"] * menu["ui_scale"])
 
 		frame["Visible"] = not a
@@ -11646,14 +11652,13 @@ do
 			if ui_state["cursor_gui"] then
 				ui_state["cursor_gui"]:Destroy()
 			end
-			if ui_state["saved_mouse_icon"] ~= nil then
-				user_input_service["MouseIconEnabled"] = ui_state["saved_mouse_icon"]
-				ui_state["saved_mouse_icon"] = nil
-			end
-			if ui_state["saved_mouse_behavior"] ~= nil then
-				user_input_service["MouseBehavior"] = ui_state["saved_mouse_behavior"]
-				ui_state["saved_mouse_behavior"] = nil
-			end
+			ui_state["setting_mouse"] = true
+            if ui_state["saved_mouse_icon"] ~= nil then
+                user_input_service["MouseIconEnabled"] = ui_state["saved_mouse_icon"]
+                ui_state["saved_mouse_icon"] = nil
+            end
+            user_input_service["MouseBehavior"] = Enum["MouseBehavior"]["Default"]
+            ui_state["setting_mouse"] = false
 
 			env["getrawmetatable"] = real
 
@@ -11666,49 +11671,6 @@ do
 				old_drawing["sgui"]:Destroy()
 			end
 		end
-
-		-- >> ( render / tween loop )
-
-		create_connection(
-			user_input_service:GetPropertyChangedSignal("MouseIconEnabled"),
-			LPH_NO_VIRTUALIZE(function()
-				if menu_open and user_input_service["MouseIconEnabled"] then
-					user_input_service["MouseIconEnabled"] = false
-				end
-			end)
-		)
-
-		create_connection(
-			user_input_service:GetPropertyChangedSignal("MouseBehavior"),
-			LPH_NO_VIRTUALIZE(function()
-				if menu_open and user_input_service["MouseBehavior"] ~= Enum["MouseBehavior"]["Default"] then
-					user_input_service["MouseBehavior"] = Enum["MouseBehavior"]["Default"]
-				end
-			end)
-		)
-
-		create_connection(
-			run_service["RenderStepped"],
-			LPH_NO_VIRTUALIZE(function()
-				if menu_open then
-					if user_input_service["MouseIconEnabled"] then
-						user_input_service["MouseIconEnabled"] = false
-					end
-					if user_input_service["MouseBehavior"] ~= Enum["MouseBehavior"]["Default"] then
-						user_input_service["MouseBehavior"] = Enum["MouseBehavior"]["Default"]
-					end
-				end
-			end)
-		)
-
-		create_connection(
-			run_service["Heartbeat"],
-			LPH_NO_VIRTUALIZE(function(dt)
-				for i = 1, #heartbeat do
-					spawn(heartbeat[i], dt)
-				end
-			end)
-		)
 
 		-- >> ( data )
 
@@ -11749,6 +11711,60 @@ do
             getgenv()["_auto_load"] = false
             ui_state["save_data"]()
         end
+
+        -- >> ( render / tween loop )
+
+		create_connection(
+            user_input_service:GetPropertyChangedSignal("MouseIconEnabled"),
+            LPH_NO_VIRTUALIZE(function()
+                if ui_state["setting_mouse"] then
+                    return
+                end
+                if menu_open and user_input_service["MouseIconEnabled"] then
+                    ui_state["saved_mouse_icon"] = true
+                    ui_state["setting_mouse"] = true
+                    user_input_service["MouseIconEnabled"] = false
+                    ui_state["setting_mouse"] = false
+                end
+            end)
+        )
+
+        create_connection(
+            user_input_service:GetPropertyChangedSignal("MouseBehavior"),
+            LPH_NO_VIRTUALIZE(function()
+                if ui_state["setting_mouse"] then
+                    return
+                end
+                if menu_open and user_input_service["MouseBehavior"] ~= Enum["MouseBehavior"]["Default"] then
+                    ui_state["setting_mouse"] = true
+                    user_input_service["MouseBehavior"] = Enum["MouseBehavior"]["Default"]
+                    ui_state["setting_mouse"] = false
+                end
+            end)
+        )
+
+        create_connection(
+            run_service["RenderStepped"],
+            LPH_NO_VIRTUALIZE(function()
+                if menu_open then
+                    if user_input_service["MouseIconEnabled"] or user_input_service["MouseBehavior"] ~= Enum["MouseBehavior"]["Default"] then
+                        ui_state["setting_mouse"] = true
+                        user_input_service["MouseIconEnabled"] = false
+                        user_input_service["MouseBehavior"] = Enum["MouseBehavior"]["Default"]
+                        ui_state["setting_mouse"] = false
+                    end
+                end
+            end)
+        )
+
+		create_connection(
+			run_service["Heartbeat"],
+			LPH_NO_VIRTUALIZE(function(dt)
+				for i = 1, #heartbeat do
+					spawn(heartbeat[i], dt)
+				end
+			end)
+		)
 	end
 end
 
