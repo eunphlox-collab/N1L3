@@ -528,6 +528,7 @@ do
 	local set_active_tab = nil
 	local theme_section = nil
 	local close_context = nil
+	local close_colorpicker = nil
 	local menu_open = true
 	local menu_tick = clock()
 	local pop_menu = nil
@@ -2831,7 +2832,7 @@ do
 		)
 		tween(dropdown_inside, show_transparency, circular, out, 0.15)
 
-		local options = element["options"]
+		local options = element["options"] or {}
 		dropdown_border["Size"] = udim2_new(0, size["X"], 0, (8 + #options * 12))
 		dropdown_inside["Size"] = udim2_new(1, -2, 1, -2)
 
@@ -4032,7 +4033,7 @@ do
 		actives["colorpicker"] = element
 	end
 
-	local close_colorpicker = function()
+	close_colorpicker = function()
 		local position = colorpicker_border["real_position"]
 		tween(
 			colorpicker_border,
@@ -7661,7 +7662,7 @@ do
 				new_element["multi"] = properties["multi"]
 				new_element["requires_one"] = properties["requires_one"]
 
-				new_element["options"] = properties["options"]
+				new_element["options"] = properties["options"] or {}
 
 				create_hover_connection(parent, dropdown_border, function()
 					tween(dropdown_border, { Color = menu["colors"]["highlighted"] }, circular, out, 0.17)
@@ -7671,7 +7672,7 @@ do
 
 				local extensions = properties["use_custom_extensions"]
 				if extensions then
-					local original_options = properties["options"]
+					local original_options = properties["options"] or {}
 					local new_options = {}
 
 					for i = 1, #original_options do
@@ -7704,7 +7705,7 @@ do
 					new_element["options"] = new_options
 
 					create_click_connection(parent, dropdown_border, function()
-						local original_options = properties["options"]
+						local original_options = properties["options"] or {}
 						local new_options = {}
 
 						for i = 1, #original_options do
@@ -8104,8 +8105,8 @@ do
 	end
 
 	function element:set_options(options)
+		self["options"] = options or {}
 		self:set_dropdown()
-		self["options"] = options
 	end
 
 	function element:set_toggle(value, just_keybind)
@@ -8238,24 +8239,19 @@ do
 
 		value = type(value) == "table" and value or { value }
 
-		local options = self["options"]
+		local options = self["options"] or {}
 
-		for i = 1, #value do
+		for i = #value, 1, -1 do
 			local option = value[i]
 			local found = false
-			for i = 1, #options do
-				if options[i] == option then
+			for j = 1, #options do
+				if options[j] == option then
 					found = true
 					break
 				end
 			end
 			if not found then
-				for i = 1, #value do
-					if value[i] == option then
-						remove(value, i)
-						break
-					end
-				end
+				remove(value, i)
 			end
 		end
 
@@ -9554,7 +9550,7 @@ do
 
 										if value ~= new_value then
 											if new_value then
-												local options = element["options"]
+												local options = element["options"] or {}
 
 												for _, value in new_value do
 													local found = false
@@ -9666,7 +9662,7 @@ do
 
 								if value ~= new_value then
 									if new_value then
-										local options = element["options"]
+										local options = element["options"] or {}
 
 										for _, value in new_value do
 											local found = false
@@ -11514,7 +11510,7 @@ do
 			end)
 
 			create_connection(update_config["on_clicked"], function()
-				local selected_config = config_list["selected"]["name"]
+				local selected_config = config_list["selected"] and config_list["selected"]["name"]
 
 				if selected_config and tostring(selected_config) and #selected_config > 0 then
 					config_cache[selected_config] = nil
@@ -11525,7 +11521,7 @@ do
 			end)
 
 			create_connection(load_config["on_clicked"], function()
-				local selected_config = config_list["selected"]["name"]
+				local selected_config = config_list["selected"] and config_list["selected"]["name"]
 
 				if selected_config and tostring(selected_config) and #selected_config > 0 then
 					menu["load_config"](selected_config)
