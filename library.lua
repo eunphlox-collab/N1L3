@@ -11792,7 +11792,6 @@ do
 				if el["toggle_flag"] then
 					local on = raw_flags[el["toggle_flag"]] == true
 					text_val = on and "on" or "off"
-					text_col = on and menu["colors"]["accent"] or menu["colors"]["inactive_text"]
 				elseif el["slider_flag"] then
 					local v = raw_flags[el["slider_flag"]]
 					if v ~= nil then
@@ -12186,7 +12185,7 @@ do
 								["Position"] = udim2_new(1, -20, 0, 10),
 								["ZIndex"] = 6,
 							})
-							row_drawings["val_text"] = val_text
+							row_drawings["text2"] = val_text
 							refs["val_text"] = val_text
 						end
 
