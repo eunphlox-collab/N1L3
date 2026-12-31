@@ -12025,24 +12025,6 @@ do
 				}
 
 				if count == 0 then
-					local empty_text = drawing_proxy["new"]("Text", {
-						["Color"] = menu["colors"]["inactive_text"],
-						["Text"] = "changed options will appear here",
-						["Size"] = 12,
-						["Font"] = 1,
-						["Center"] = true,
-						["Transparency"] = alpha,
-						["Visible"] = true,
-						["Parent"] = element_holder,
-						["Position"] = udim2_new(0.5, 0, 0.5, -6),
-						["ZIndex"] = 5,
-					})
-					recent_section["elements"][#recent_section["elements"] + 1] = {
-						["drawings"] = {
-							["text"] = empty_text,
-						},
-						["remove"] = function() end,
-					}
 					return
 				end
 
@@ -12146,16 +12128,6 @@ do
 							["ZIndex"] = 5,
 							["Visible"] = true,
 						})
-						local row_bar = drawing_proxy["new"]("Square", {
-							["Parent"] = row_inside,
-							["Position"] = udim2_new(0, 4, 0, 7),
-							["Size"] = udim2_new(0, 2, 0, 18),
-							["Color"] = menu["colors"]["border"],
-							["Filled"] = true,
-							["Transparency"] = alpha,
-							["ZIndex"] = 6,
-							["Visible"] = true,
-						})
 						local title_text = drawing_proxy["new"]("Text", {
 							["Color"] = menu["colors"]["active_text"],
 							["Text"] = entry["title"],
@@ -12164,7 +12136,7 @@ do
 							["Transparency"] = alpha,
 							["Visible"] = true,
 							["Parent"] = row_inside,
-							["Position"] = udim2_new(0, 11, 0, 4),
+							["Position"] = udim2_new(0, 7, 0, 4),
 							["ZIndex"] = 6,
 						})
 						local path_text = drawing_proxy["new"]("Text", {
@@ -12175,14 +12147,13 @@ do
 							["Transparency"] = alpha,
 							["Visible"] = true,
 							["Parent"] = row_inside,
-							["Position"] = udim2_new(0, 11, 0, 17),
+							["Position"] = udim2_new(0, 7, 0, 17),
 							["ZIndex"] = 6,
 						})
 
 						local row_drawings = {
 							["border"] = row_border,
 							["inside"] = row_inside,
-							["bar"] = row_bar,
 							["title"] = title_text,
 							["text"] = path_text,
 						}
@@ -12244,15 +12215,12 @@ do
 
 						create_hover_connection(element_holder, row_border, function()
 							tween(row_border, { ["Color"] = menu["colors"]["highlighted"] }, circular, out, 0.15)
-							tween(row_bar, { ["Color"] = menu["colors"]["accent"] }, circular, out, 0.15)
 						end, function()
 							tween(row_border, { ["Color"] = menu["colors"]["border"] }, circular, out, 0.15)
-							tween(row_bar, { ["Color"] = menu["colors"]["border"] }, circular, out, 0.15)
 						end)
 
 						create_click_connection(element_holder, row_border, function()
 							row_border["Color"] = menu["colors"]["border"]
-							row_bar["Color"] = menu["colors"]["border"]
 							local tab = entry["tab"]
 							local target_section = entry["section"]
 							local target_settings = entry["settings"]
