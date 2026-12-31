@@ -9144,6 +9144,39 @@ do
 			return string["sub"](xored, salt_length + 1, -salt_length - 1)
 		end
 
+		local reserved_config_names = {
+			CON = true, PRN = true, AUX = true, NUL = true,
+			COM1 = true, COM2 = true, COM3 = true, COM4 = true, COM5 = true,
+			COM6 = true, COM7 = true, COM8 = true, COM9 = true,
+			LPT1 = true, LPT2 = true, LPT3 = true, LPT4 = true, LPT5 = true,
+			LPT6 = true, LPT7 = true, LPT8 = true, LPT9 = true,
+		}
+
+		local function encode_config_name(name)
+			local encoded = name:gsub("[%%/\\:%*%?\"<>|%c]", function(c)
+				return string["format"]("%%%02X", string["byte"](c))
+			end)
+			encoded = encoded:gsub("^%.", "%%2E"):gsub("%.$", "%%2E"):gsub("%.%.", "%%2E%%2E")
+			local base = encoded:match("^([^%.]+)")
+			if base and reserved_config_names[base:upper()] then
+				encoded = string["format"]("%%%02X", string["byte"](encoded, 1)) .. encoded:sub(2)
+			end
+			return encoded
+		end
+
+		local function decode_config_name(name)
+			return (name:gsub("%%(%x%x)", function(hex)
+				return string["char"](tonumber(hex, 16))
+			end))
+		end
+
+		local function get_config_path(name)
+			if type(name) ~= "string" or #name == 0 or name:match("^%s*$") then
+				return nil
+			end
+			return file_path .. "/configs/" .. encode_config_name(name) .. ".cfg"
+		end
+
 		menu.get_config_list = function()
 			local list = {}
 
@@ -9152,7 +9185,7 @@ do
 				if file_name then
 					local name, ext = file_name:match("^(.+)%.([^%.]+)$")
 					if name and ext and ext:lower() == "cfg" then
-						list[#list + 1] = name
+						list[#list + 1] = decode_config_name(name)
 					end
 				end
 			end
@@ -9208,22 +9241,12 @@ do
 			return list
 		end
 
-		local function is_valid_config_name(name)
-			if type(name) ~= "string" or #name == 0 or name:match("^%s*$") then
-				return false
-			end
-			if name:find("[/\\:%*%?\"<>|]") or name:find("%.%.") or name:sub(-1) == "." then
-				return false
-			end
-			return true
-		end
-
 		menu.save_config = LPH_JIT(function(name)
-			if not is_valid_config_name(name) then
+			local path = get_config_path(name)
+			if not path then
 				return false
 			end
-
-			local path = file_path .. "/configs/" .. name .. ".cfg"
+	
 			local existing = isfile(path) and menu["get_config_data"](readfile(path)) or nil
 			local now = os["date"]("%Y-%m-%d %H:%M")
 			local username = (local_player and local_player["Name"]) or "Unknown"
@@ -9298,8 +9321,8 @@ do
 			end
 			config["type"] = is_rage and "rage" or "legit"
 
-			writefile(path, encrypt(http_service:JSONEncode(config), "^^^^^^^^^^^^^^^^^^^^"))
-			return true
+			local ok = pcall(writefile, path, encrypt(http_service:JSONEncode(config), "^^^^^^^^^^^^^^^^^^^^"))
+			return ok
 		end)
 
 		menu["get_config_data"] = LPH_JIT(function(data)
@@ -9317,13 +9340,9 @@ do
 		end)
 
 		menu["load_config"] = LPH_JIT_MAX(function(name)
-			if not is_valid_config_name(name) then
-				return
-			end
+			local path = get_config_path(name)
 
-			local path = file_path .. "/configs/" .. name .. ".cfg"
-
-			if isfile(path) then
+			if path and isfile(path) then
 				local new_flags = menu["get_config_data"](readfile(path))
 
 				if new_flags then
@@ -11287,8 +11306,8 @@ do
 				if config then
 					data = config_cache[config]
 					if data == nil then
-						local path = file_path .. "/configs/" .. config .. ".cfg"
-						if isfile(path) then
+						local path = get_config_path(config)
+						if path and isfile(path) then
 							local decoded = menu["get_config_data"](readfile(path))
 							if decoded then
 								local cfg_type = decoded["type"]
@@ -11440,8 +11459,8 @@ do
 				if selected_config and tostring(selected_config) and #selected_config > 0 then
 					config_cache[selected_config] = nil
 					config_list:remove_item(selected_config)
-					local path = file_path .. "/configs/" .. selected_config .. ".cfg"
-					if isfile(path) then
+					local path = get_config_path(selected_config)
+					if path and isfile(path) then
 						delfile(path)
 					end
 					menu["new_notification"]("successfully deleted config " .. selected_config, 1)
@@ -11524,7 +11543,8 @@ do
 
 			if isfile(autoload_path) then
 				local saved_autoload = readfile(autoload_path):match("^%s*(.-)%s*$")
-				if saved_autoload and #saved_autoload > 0 and isfile(file_path .. "/configs/" .. saved_autoload .. ".cfg") then
+				local saved_path = saved_autoload and get_config_path(saved_autoload)
+				if saved_path and isfile(saved_path) then
 					menu["autoload"] = saved_autoload
 				end
 			end
