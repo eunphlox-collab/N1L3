@@ -9385,6 +9385,7 @@ do
 				local new_flags = menu["get_config_data"](readfile(path))
 
 				if new_flags then
+					ui_state["suppress_recent"] = (ui_state["suppress_recent"] or 0) + 1
 					local loaded_addons = new_flags["loaded_addons"]
 
 					if loaded_addons then
