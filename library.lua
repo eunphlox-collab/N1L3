@@ -1747,6 +1747,7 @@ do
 				end)
 
 				if s and data then
+					ui_state["suppress_recent"] = (ui_state["suppress_recent"] or 0) + 1
 					local elements = theme_section["elements"]
 					for i = 1, #elements do
 						local element = elements[i]
@@ -1759,6 +1760,7 @@ do
 							end
 						end
 					end
+					ui_state["suppress_recent"] -= 1
 
 					menu["did_action"] = true
 					menu["theme"] = theme
@@ -2519,6 +2521,9 @@ do
 		for name, group in menu["groups"] do
 			for name, tab in group["tabs"] do
 				for _, section in tab["sections"] do
+					if section["is_recent"] then
+						continue
+					end
 					local elements = section["elements"]
 					for i = 1, #elements do
 						local element = elements[i]
@@ -7316,6 +7321,7 @@ do
 			["visible"] = true,
 			["section"] = info["section"],
 			["name"] = info["text"],
+			["fake"] = info["fake"],
 			["old_visible"] = true,
 		}, element)
 
@@ -8083,6 +8089,7 @@ do
 		new_element["total_y_size"] = total_y_size
 
 		frame["Size"] = udim2_new(1, -20, 0, total_y_size)
+		new_element["initialized"] = true
 
 		return new_element, total_y_size
 	end
@@ -8125,6 +8132,10 @@ do
 
 		raw_flags[self["toggle_flag"]] = value
 		self["on_toggle_change"]:Fire(value)
+
+        if self["initialized"] and not just_keybind and ui_state["record_recent"] then
+			ui_state["record_recent"](self)
+		end
 	end
 
 	function element:set_slider(value, just_keybind)
@@ -8179,12 +8190,20 @@ do
 
 		raw_flags[self["slider_flag"]] = value
 		self["on_slider_change"]:Fire(value)
+
+        if self["initialized"] and not just_keybind and ui_state["record_recent"] then
+			ui_state["record_recent"](self)
+		end
 	end
 
 	function element:set_textbox(value)
 		raw_flags[self["textbox_flag"]] = value
 		self["drawings"]["textbox_text"]["Text"] = value == nil and "..." or value == "" and "..." or value
 		self["on_textbox_change"]:Fire(value)
+
+        if self["initialized"] and ui_state["record_recent"] then
+			ui_state["record_recent"](self)
+		end
 	end
 
 	function element:set_colorpicker(value)
@@ -8192,6 +8211,10 @@ do
 		self["drawings"]["colorpicker_fill"]["Color"] = value
 
 		self["on_color_change"]:Fire(value)
+
+        if self["initialized"] and ui_state["record_recent"] then
+			ui_state["record_recent"](self)
+		end
 	end
 
 	function element:set_colorpicker_transparency(value)
@@ -8199,6 +8222,10 @@ do
 		self["drawings"]["colorpicker_fill"]["Transparency"] = -value + 1
 
 		self["on_transparency_change"]:Fire(value)
+
+        if self["initialized"] and ui_state["record_recent"] then
+			ui_state["record_recent"](self)
+		end
 	end
 
 	function element:set_dropdown(value, just_keybind, no_fire)
@@ -8261,6 +8288,10 @@ do
 
 		if not no_fire then
 			self["on_dropdown_change"]:Fire(value)
+		end
+
+		if self["initialized"] and not just_keybind and not no_fire and ui_state["record_recent"] then
+			ui_state["record_recent"](self)
 		end
 	end
 
@@ -8336,6 +8367,10 @@ do
 		end
 
 		self["on_key_change"]:Fire(value)
+
+        if self["initialized"] and ui_state["record_recent"] then
+			ui_state["record_recent"](self)
+		end
 	end
 
 	local settings = {}
@@ -8571,6 +8606,10 @@ do
 	end
 
 	function element:remove()
+        if ui_state["remove_recent"] then
+			ui_state["remove_recent"](self)
+		end
+
 		for _, k in { "toggle_flag", "slider_flag", "dropdown_flag", "textbox_flag", "color_flag", "transparency_flag", "keybind_flag" } do
 			local f = self[k]
 			if f and flag_elements[f] and flag_elements[f][1] == self then
@@ -9712,6 +9751,7 @@ do
 						end
 					end
 
+					ui_state["suppress_recent"] -= 1
 					menu["on_config_loaded"]:Fire()
 				end
 			end
@@ -9943,6 +9983,7 @@ do
 			})
 
 			menu["panic"] = function()
+				ui_state["suppress_recent"] = (ui_state["suppress_recent"] or 0) + 1
 				local function reset_element(el)
 					local kb = keybind_data[el]
 					if kb then
@@ -10025,6 +10066,7 @@ do
 						reset_element(elements[i])
 					end
 				end
+				ui_state["suppress_recent"] -= 1
 			end
 
 			create_connection(
@@ -11577,6 +11619,325 @@ do
 			end
 		end
 
+		function menu:setup_recent(section_name, tab_name, subtab_name)
+			local group_obj = type(section_name) == "string"
+				and (menu["groups"][section_name] or menu.create_group(section_name))
+				or section_name
+			local t_name = tab_name or "settings"
+			local recent_tab = group_obj["tabs"][t_name] or group_obj:create_tab(t_name)
+			local s_name = subtab_name or "recent"
+			local recent_subtab = recent_tab["subtabs"][s_name] or recent_tab:create_subtab(s_name)
+
+			local recent_section = setmetatable({
+				["tab"] = recent_tab,
+				["subtab"] = recent_subtab,
+				["name"] = "recent",
+				["side"] = 1,
+				["is_recent"] = true,
+				["scroll_index"] = 1,
+				["total_y_size"] = 9,
+				["elements"] = {},
+			}, section)
+
+			local section_border = drawing_proxy["new"]("Image", {
+				["Parent"] = recent_subtab["frame"],
+				["Position"] = udim2_new(0, 0, 0, 0),
+				["Size"] = udim2_new(1, 0, 1, 0),
+				["Color"] = menu["colors"]["border"],
+				["Transparency"] = 1,
+				["Rounding"] = 4,
+				["Data"] = pixel_image_data,
+				["ZIndex"] = 2,
+				["Visible"] = true,
+			})
+			local section_inside = drawing_proxy["new"]("Image", {
+				["Parent"] = section_border,
+				["Position"] = udim2_new(0, 1, 0, 0),
+				["Size"] = udim2_new(1, -2, 1, -1),
+				["Color"] = menu["colors"]["section"],
+				["Transparency"] = 1,
+				["Rounding"] = 4,
+				["Data"] = pixel_image_data,
+				["ZIndex"] = 3,
+				["Visible"] = true,
+			})
+			local section_line = drawing_proxy["new"]("Square", {
+				["Parent"] = section_inside,
+				["Size"] = udim2_new(0, 9, 0, 1),
+				["Position"] = udim2_new(0, 1, 0, 0),
+				["Color"] = menu["colors"]["accent"],
+				["Transparency"] = 0.5,
+				["Filled"] = true,
+				["ZIndex"] = 4,
+				["Visible"] = true,
+			})
+			local section_label = drawing_proxy["new"]("Text", {
+				["Color"] = menu["colors"]["accent"],
+				["Transparency"] = 0.5,
+				["Text"] = "recent",
+				["Parent"] = section_inside,
+				["Position"] = udim2_new(0, 15, 0, -8),
+				["Size"] = 12,
+				["Font"] = 1,
+				["ZIndex"] = 4,
+				["Visible"] = true,
+			})
+			local text_bounds = section_label["TextBounds"]["X"] + 20
+			local section_line_two = drawing_proxy["new"]("Square", {
+				["Parent"] = section_inside,
+				["Position"] = udim2_new(0, text_bounds, 0, 0),
+				["Size"] = udim2_new(1, -(text_bounds + 1), 0, 1),
+				["Color"] = menu["colors"]["accent"],
+				["Filled"] = true,
+				["Transparency"] = 0.5,
+				["ZIndex"] = 4,
+				["Visible"] = true,
+			})
+			local element_holder = drawing_proxy["new"]("Square", {
+				["Parent"] = section_inside,
+				["Position"] = udim2_new(0, 10, 0, 10),
+				["Size"] = udim2_new(1, -20, 1, -19),
+				["Transparency"] = 0,
+				["Filled"] = true,
+				["Visible"] = true,
+			})
+
+			recent_section["border"] = section_border
+			recent_section["line_two"] = section_line_two
+			recent_section["inside"] = section_inside
+			recent_section["label"] = section_label
+			recent_section["line"] = section_line
+			recent_section["holder"] = element_holder
+
+			recent_tab["sections"][#recent_tab["sections"] + 1] = recent_section
+			recent_subtab["sections"][#recent_subtab["sections"] + 1] = recent_section
+
+			local recent_history = {}
+			local max_history = 50
+
+			local function get_recent_max_items()
+				local h = element_holder["real_size"]["Y"] or 0
+				return math["max"](1, floor((h - 6) / 12))
+			end
+
+			local function resolve_recent_entry(el)
+				if not el or el["fake"] or not el["drawings"] then
+					return nil
+				end
+				if el["textbox_flag"] == "!config_name" or el["textbox_flag"] == "!theme_name" then
+					return nil
+				end
+				local sec = el["section"]
+				if sec and sec["is_recent"] then
+					return nil
+				end
+				if sec and sec["tab"] and sec["name"] then
+					return {
+						["element"] = el,
+						["tab"] = sec["tab"],
+						["section"] = sec,
+						["path"] = sec["name"] .. " > " .. (el["name"] or ""),
+					}
+				end
+				for settings_el, settings_obj in menu["settings"] do
+					local elements = settings_obj["elements"]
+					for i = 1, #elements do
+						if elements[i] == el then
+							local parent_section = settings_el["section"]
+							return {
+								["element"] = el,
+								["tab"] = parent_section and parent_section["tab"] or nil,
+								["section"] = parent_section,
+								["settings"] = settings_obj,
+								["settings_element"] = settings_el,
+								["path"] = (settings_el["name"] or "settings") .. " > " .. (el["name"] or ""),
+							}
+						end
+					end
+				end
+				return nil
+			end
+
+			local function refresh_recent()
+				local children = element_holder["children"]
+				hover_connections[element_holder] = nil
+				click_connections[element_holder] = nil
+
+				for i = #children, 1, -1 do
+					local child = children[i]
+					hovering_objects[child] = nil
+					children[i] = nil
+					child:Destroy()
+				end
+				table.clear(recent_section["elements"])
+
+				local max_items = get_recent_max_items()
+				local max_scroll = math["max"](1, #recent_history - max_items + 1)
+				recent_section["scroll_index"] = clamp(recent_section["scroll_index"], 1, max_scroll)
+
+				local start_idx = recent_section["scroll_index"]
+				local end_idx = math["min"](#recent_history, start_idx + max_items - 1)
+				local text_alpha = (not menu_open and actives["tab"] == recent_tab) and 0 or 1
+
+				for idx = start_idx, end_idx do
+					local entry = recent_history[idx]
+					local row = idx - start_idx + 1
+					local position = udim2_new(0, 3, 0, 3 + (row - 1) * 12)
+
+					local text_click = drawing_proxy["new"]("Square", {
+						["Size"] = udim2_new(1, -6, 0, 12),
+						["Position"] = position,
+						["Visible"] = true,
+						["Filled"] = true,
+						["Transparency"] = 0,
+						["Parent"] = element_holder,
+					})
+					local text = drawing_proxy["new"]("Text", {
+						["Color"] = menu["colors"]["inactive_text"],
+						["Text"] = entry["path"],
+						["Size"] = 12,
+						["Font"] = 1,
+						["Transparency"] = text_alpha,
+						["Visible"] = true,
+						["Parent"] = element_holder,
+						["Position"] = position,
+						["ZIndex"] = 5,
+					})
+
+					recent_section["elements"][#recent_section["elements"] + 1] = {
+						["drawings"] = {
+							["text"] = text,
+						},
+						["remove"] = function() end,
+					}
+
+					create_hover_connection(element_holder, text_click, function()
+						tween(text, { ["Color"] = menu["colors"]["highlighted"] }, circular, out, 0.17)
+					end, function()
+						tween(text, { ["Color"] = menu["colors"]["inactive_text"] }, circular, out, 0.17)
+					end)
+
+					create_click_connection(element_holder, text_click, function()
+						text["Color"] = menu["colors"]["inactive_text"]
+						local tab = entry["tab"]
+						local target_section = entry["section"]
+						local target_settings = entry["settings"]
+						local settings_element = entry["settings_element"]
+						local target_el = entry["element"]
+
+						if not tab and settings_element then
+							for _, grp in menu["groups"] do
+								for _, potential_tab in grp["tabs"] do
+									for _, sec in potential_tab["sections"] do
+										if sec["is_recent"] then
+											continue
+										end
+										local elements = sec["elements"]
+										for i = 1, #elements do
+											if elements[i] == settings_element then
+												tab = potential_tab
+												break
+											end
+										end
+									end
+								end
+							end
+						end
+
+						if tab and actives["tab"] ~= tab then
+							set_active_tab(tab)
+						end
+						if
+							tab
+							and target_section
+							and target_section["subtab"]
+							and tab["active_subtab"] ~= target_section["subtab"]
+						then
+							tab:set_active_subtab(target_section["subtab"])
+						end
+						if target_settings then
+							if tab then
+								wait(0.15)
+							end
+							open_settings(target_settings)
+						end
+						local drawings = target_el["drawings"]
+						local label = drawings and (drawings["button_text"] or drawings["text"])
+						if not label then
+							return
+						end
+						tween(label, hide_transparency, circular, out, 0.33)
+						delay(0.33, function()
+							if menu_open then
+								tween(label, show_transparency, circular, out, 0.33)
+								delay(0.33, function()
+									if menu_open then
+										tween(label, hide_transparency, circular, out, 0.33)
+										delay(0.33, function()
+											if menu_open then
+												tween(label, show_transparency, circular, out, 0.33)
+											end
+										end)
+									end
+								end)
+							end
+						end)
+					end)
+				end
+			end
+
+			ui_state["record_recent"] = function(el)
+				if not ui_state["recent_ready"] or ui_state["unloading"] or (ui_state["suppress_recent"] or 0) > 0 then
+					return
+				end
+				if recent_history[1] and recent_history[1]["element"] == el then
+					return
+				end
+				local entry = resolve_recent_entry(el)
+				if not entry then
+					return
+				end
+				for i = #recent_history, 1, -1 do
+					if recent_history[i]["element"] == el then
+						remove(recent_history, i)
+					end
+				end
+				table.insert(recent_history, 1, entry)
+				if #recent_history > max_history then
+					recent_history[#recent_history] = nil
+				end
+				recent_section["scroll_index"] = 1
+				refresh_recent()
+			end
+
+			ui_state["remove_recent"] = function(el)
+				local changed = false
+				for i = #recent_history, 1, -1 do
+					if recent_history[i]["element"] == el then
+						remove(recent_history, i)
+						changed = true
+					end
+				end
+				if changed then
+					refresh_recent()
+				end
+			end
+
+			create_scroll_connection(section_border, section_border, function(is_up)
+				local max_items = get_recent_max_items()
+				local max_scroll = math["max"](1, #recent_history - max_items + 1)
+				local next_scroll = clamp(recent_section["scroll_index"] + (is_up and -1 or 1), 1, max_scroll)
+				if next_scroll == recent_section["scroll_index"] then
+					return
+				end
+				recent_section["scroll_index"] = next_scroll
+				refresh_recent()
+			end)
+
+			ui_state["recent_ready"] = true
+			return recent_section
+		end
+
 		function menu:setup_settings(section_name)
 			local group_obj = type(section_name) == "string"
 				and (menu["groups"][section_name] or menu.create_group(section_name))
@@ -11584,8 +11945,10 @@ do
 			local settings_tab = group_obj:create_tab("settings")
 			settings_tab:create_subtab("configs")
 			settings_tab:create_subtab("theme")
+			settings_tab:create_subtab("recent")
 			self:setup_configs(group_obj, "settings", "configs")
 			self:setup_themes(group_obj, "settings", "theme")
+			self:setup_recent(group_obj, "settings", "recent")
 			return settings_tab
 		end
 	end
