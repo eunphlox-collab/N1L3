@@ -4957,7 +4957,8 @@ do
 							for _, drawing in element["drawings"] do
 								tween(
 									drawing,
-										_ == "checkmark" and (flags[element["toggle_flag"]] and half_transparency or hide_transparency)
+										(_ == "tick" or _ == "group_label") and half_transparency
+										or _ == "checkmark" and (flags[element["toggle_flag"]] and half_transparency or hide_transparency)
 										or _ == "toggle_glow" and (menu_open and raw_flags[element["toggle_flag"]] and { Transparency = 0.22 } or hide_transparency)
 										or _ == "slider_glow" and (menu_open and raw_flags[element["slider_flag"]] > element["slider_min"] and { Transparency = 0.22 } or hide_transparency)
 										or _ == "colorpicker_transparency" and (menu_open and {
@@ -11634,7 +11635,8 @@ do
 				["name"] = "recent",
 				["side"] = 1,
 				["is_recent"] = true,
-				["scroll_index"] = 1,
+				["scroll_y"] = 0,
+				["content_h"] = 0,
 				["total_y_size"] = 9,
 				["elements"] = {},
 			}, section)
@@ -11702,12 +11704,49 @@ do
 				["Visible"] = true,
 			})
 
+			local header_h = 24
+			local top_holder = drawing_proxy["new"]("Square", {
+				["Parent"] = element_holder,
+				["Position"] = udim2_new(0, 0, 0, 0),
+				["Size"] = udim2_new(1, 0, 0, header_h),
+				["Transparency"] = 0,
+				["Filled"] = true,
+				["ZIndex"] = 4,
+				["Visible"] = true,
+			})
+			local list_clip = drawing_proxy["new"]("Square", {
+				["Parent"] = element_holder,
+				["Position"] = udim2_new(0, 0, 0, header_h),
+				["Size"] = udim2_new(1, 0, 1, -header_h),
+				["Transparency"] = 0,
+				["Filled"] = true,
+				["ZIndex"] = 4,
+				["Visible"] = true,
+			})
+			if type(list_clip["object"]) == "table" and rawget(list_clip["object"], "__OBJECT") then
+				list_clip["object"]["ClipsDescendants"] = true
+			end
+			list_clip["clip_container"] = list_clip
+
+			local list_canvas = drawing_proxy["new"]("Square", {
+				["Parent"] = list_clip,
+				["Position"] = udim2_new(0, 0, 0, 0),
+				["Size"] = udim2_new(1, 0, 1, 0),
+				["Transparency"] = 0,
+				["Filled"] = true,
+				["ZIndex"] = 4,
+				["Visible"] = true,
+			})
+
 			recent_section["border"] = section_border
 			recent_section["line_two"] = section_line_two
 			recent_section["inside"] = section_inside
 			recent_section["label"] = section_label
 			recent_section["line"] = section_line
 			recent_section["holder"] = element_holder
+			recent_section["top_holder"] = top_holder
+			recent_section["list_clip"] = list_clip
+			recent_section["list_canvas"] = list_canvas
 
 			recent_tab["sections"][#recent_tab["sections"] + 1] = recent_section
 			recent_subtab["sections"][#recent_subtab["sections"] + 1] = recent_section
@@ -11715,7 +11754,6 @@ do
 			local recent_history = {}
 			local visible_refs = {}
 			local max_history = 50
-			local header_h = 24
 
 			local function cancel_tweens(obj)
 				for _, map in active_tweens do
@@ -11907,31 +11945,15 @@ do
 				return rows
 			end
 
-			local function get_list_height()
-				return math["max"](40, (element_holder["real_size"]["Y"] or 340) - header_h)
-			end
-
-			local function get_max_scroll(rows, list_h)
-				if #rows == 0 then
-					return 1
-				end
-				local total = 0
-				for i = #rows, 1, -1 do
-					local r = rows[i]
-					local h = r["h"]
-					if total + h > list_h then
-						return math["min"](#rows, i + 1)
-					end
-					total += h
-				end
-				return 1
-			end
-
 			local refresh_recent
 			refresh_recent = function()
-				hover_connections[element_holder] = nil
-				click_connections[element_holder] = nil
+				hover_connections[top_holder] = nil
+				click_connections[top_holder] = nil
+				hover_connections[list_clip] = nil
+				click_connections[list_clip] = nil
 				table.clear(visible_refs)
+
+				cancel_tweens(list_canvas)
 
 				for i = 1, #recent_section["elements"] do
 					local drawings = recent_section["elements"][i]["drawings"]
@@ -11943,9 +11965,11 @@ do
 					end
 				end
 				table.clear(recent_section["elements"])
-				table.clear(element_holder["children"])
+				table.clear(top_holder["children"])
+				table.clear(list_canvas["children"])
 
 				local alpha = (not menu_open and actives["tab"] == recent_tab) and 0 or 1
+				local half_alpha = alpha * 0.5
 				local count = #recent_history
 
 				local count_text = drawing_proxy["new"]("Text", {
@@ -11955,7 +11979,7 @@ do
 					["Font"] = 1,
 					["Transparency"] = alpha,
 					["Visible"] = true,
-					["Parent"] = element_holder,
+					["Parent"] = top_holder,
 					["Position"] = udim2_new(0, 2, 0, 2),
 					["ZIndex"] = 5,
 				})
@@ -11966,7 +11990,7 @@ do
 
 				if count > 0 then
 					local clear_border = drawing_proxy["new"]("Image", {
-						["Parent"] = element_holder,
+						["Parent"] = top_holder,
 						["Position"] = udim2_new(1, -40, 0, 0),
 						["Size"] = udim2_new(0, 40, 0, 16),
 						["Color"] = menu["colors"]["border"],
@@ -11996,7 +12020,7 @@ do
 						["Transparency"] = alpha,
 						["Visible"] = true,
 						["Parent"] = clear_inside,
-						["Position"] = udim2_new(0.5, 0, 0, 0),
+						["Position"] = udim2_new(0.5, 0, 0, 2),
 						["ZIndex"] = 6,
 					})
 
@@ -12004,7 +12028,7 @@ do
 					top_drawings["inside"] = clear_inside
 					top_drawings["text2"] = clear_text
 
-					create_hover_connection(element_holder, clear_border, function()
+					create_hover_connection(top_holder, clear_border, function()
 						tween(clear_border, { ["Color"] = menu["colors"]["highlighted"] }, circular, out, 0.15)
 						tween(clear_text, { ["Color"] = menu["colors"]["active_text"] }, circular, out, 0.15)
 					end, function()
@@ -12012,9 +12036,10 @@ do
 						tween(clear_text, { ["Color"] = menu["colors"]["dark_text"] }, circular, out, 0.15)
 					end)
 
-					create_click_connection(element_holder, clear_border, function()
+					create_click_connection(top_holder, clear_border, function()
 						table.clear(recent_history)
-						recent_section["scroll_index"] = 1
+						recent_section["scroll_y"] = 0
+						recent_section["content_h"] = 0
 						refresh_recent()
 					end)
 				end
@@ -12025,38 +12050,27 @@ do
 				}
 
 				if count == 0 then
+					recent_section["scroll_y"] = 0
+					recent_section["content_h"] = 0
+					list_canvas["Position"] = udim2_new(0, 0, 0, 0)
 					return
 				end
 
 				local rows = build_display_rows()
-				local list_h = get_list_height()
-				local max_scroll = get_max_scroll(rows, list_h)
-				recent_section["scroll_index"] = clamp(recent_section["scroll_index"], 1, max_scroll)
+				local y = 0
 
-				local has_scroll = max_scroll > 1
-				local right_pad = has_scroll and 6 or 0
-				local start_idx = recent_section["scroll_index"]
-				local y = header_h
-				local visible_count = 0
-
-				for idx = start_idx, #rows do
+				for idx = 1, #rows do
 					local row = rows[idx]
-					local top_pad = (idx == start_idx) and 0 or (row["top_pad"] or 0)
-					local effective_h = row["h"] - ((row["top_pad"] or 0) - top_pad)
-					if y + effective_h > header_h + list_h and visible_count > 0 then
-						break
-					end
-					visible_count += 1
 
 					if row["kind"] == "group" then
-						local gy = y + top_pad
+						local gy = y + (row["top_pad"] or 0)
 						local grp_tick = drawing_proxy["new"]("Square", {
-							["Parent"] = element_holder,
+							["Parent"] = list_canvas,
 							["Position"] = udim2_new(0, 0, 0, gy + 7),
 							["Size"] = udim2_new(0, 8, 0, 1),
 							["Color"] = menu["colors"]["accent"],
 							["Filled"] = true,
-							["Transparency"] = alpha,
+							["Transparency"] = half_alpha,
 							["ZIndex"] = 5,
 							["Visible"] = true,
 						})
@@ -12065,9 +12079,9 @@ do
 							["Text"] = row["name"],
 							["Size"] = 12,
 							["Font"] = 1,
-							["Transparency"] = alpha,
+							["Transparency"] = half_alpha,
 							["Visible"] = true,
-							["Parent"] = element_holder,
+							["Parent"] = list_canvas,
 							["Position"] = udim2_new(0, 12, 0, gy),
 							["ZIndex"] = 5,
 						})
@@ -12079,15 +12093,15 @@ do
 							["Font"] = 1,
 							["Transparency"] = alpha,
 							["Visible"] = true,
-							["Parent"] = element_holder,
+							["Parent"] = list_canvas,
 							["Position"] = udim2_new(0, label_end + 4, 0, gy + 1),
 							["ZIndex"] = 5,
 						})
 						local line_x = label_end + 4 + grp_count["TextBounds"]["X"] + 6
 						local grp_line = drawing_proxy["new"]("Square", {
-							["Parent"] = element_holder,
+							["Parent"] = list_canvas,
 							["Position"] = udim2_new(0, line_x, 0, gy + 7),
-							["Size"] = udim2_new(1, -(line_x + right_pad), 0, 1),
+							["Size"] = udim2_new(1, -line_x, 0, 1),
 							["Color"] = menu["colors"]["border"],
 							["Filled"] = true,
 							["Transparency"] = alpha,
@@ -12107,9 +12121,9 @@ do
 					else
 						local entry = row["entry"]
 						local row_border = drawing_proxy["new"]("Image", {
-							["Parent"] = element_holder,
+							["Parent"] = list_canvas,
 							["Position"] = udim2_new(0, 0, 0, y),
-							["Size"] = udim2_new(1, -right_pad, 0, 34),
+							["Size"] = udim2_new(1, 0, 0, 34),
 							["Color"] = menu["colors"]["border"],
 							["Transparency"] = alpha,
 							["Rounding"] = 4,
@@ -12213,13 +12227,13 @@ do
 							["remove"] = function() end,
 						}
 
-						create_hover_connection(element_holder, row_border, function()
+						create_hover_connection(list_clip, row_border, function()
 							tween(row_border, { ["Color"] = menu["colors"]["highlighted"] }, circular, out, 0.15)
 						end, function()
 							tween(row_border, { ["Color"] = menu["colors"]["border"] }, circular, out, 0.15)
 						end)
 
-						create_click_connection(element_holder, row_border, function()
+						create_click_connection(list_clip, row_border, function()
 							row_border["Color"] = menu["colors"]["border"]
 							local tab = entry["tab"]
 							local target_section = entry["section"]
@@ -12288,24 +12302,14 @@ do
 						end)
 					end
 
-					y += effective_h
+					y += row["h"]
 				end
 
-				if has_scroll then
-					local thumb_h = math["max"](20, floor(list_h * (visible_count / #rows)))
-					local progress = (recent_section["scroll_index"] - 1) / math["max"](1, max_scroll - 1)
-					local thumb_y = header_h + floor((list_h - thumb_h) * progress)
-					top_drawings["scroll_thumb"] = drawing_proxy["new"]("Square", {
-						["Parent"] = element_holder,
-						["Position"] = udim2_new(1, -2, 0, thumb_y),
-						["Size"] = udim2_new(0, 2, 0, thumb_h),
-						["Color"] = menu["colors"]["highlighted"],
-						["Filled"] = true,
-						["Transparency"] = alpha,
-						["ZIndex"] = 5,
-						["Visible"] = true,
-					})
-				end
+				recent_section["content_h"] = y > 0 and (y - 4) or 0
+				local list_h = math["max"](1, list_clip["real_size"]["Y"])
+				local max_scroll = math["max"](0, recent_section["content_h"] - list_h)
+				recent_section["scroll_y"] = clamp(recent_section["scroll_y"] or 0, 0, max_scroll)
+				list_canvas["Position"] = udim2_new(0, 0, 0, -recent_section["scroll_y"])
 			end
 
 			ui_state["refresh_recent"] = refresh_recent
@@ -12334,7 +12338,7 @@ do
 				if #recent_history > max_history then
 					recent_history[#recent_history] = nil
 				end
-				recent_section["scroll_index"] = 1
+				recent_section["scroll_y"] = 0
 				refresh_recent()
 			end
 
@@ -12352,14 +12356,18 @@ do
 			end
 
 			create_scroll_connection(section_border, section_border, function(is_up)
-				local rows = build_display_rows()
-				local max_scroll = get_max_scroll(rows, get_list_height())
-				local next_scroll = clamp(recent_section["scroll_index"] + (is_up and -1 or 1), 1, max_scroll)
-				if next_scroll == recent_section["scroll_index"] then
+				local list_h = math["max"](1, list_clip["real_size"]["Y"])
+				local max_scroll = math["max"](0, (recent_section["content_h"] or 0) - list_h)
+				if max_scroll <= 0 then
+					return false
+				end
+				local step = 54
+				local next_scroll = clamp((recent_section["scroll_y"] or 0) + (is_up and -step or step), 0, max_scroll)
+				if next_scroll == recent_section["scroll_y"] then
 					return
 				end
-				recent_section["scroll_index"] = next_scroll
-				refresh_recent()
+				recent_section["scroll_y"] = next_scroll
+				tween(list_canvas, { tween_position = udim2_new(0, 0, 0, -next_scroll) }, exponential, out, 0.22)
 			end)
 
 			ui_state["recent_ready"] = true
