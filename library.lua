@@ -5279,7 +5279,7 @@ do
 			["Transparency"] = 0,
 			["Text"] = title,
 			["Parent"] = preview_inside,
-			["Position"] = udim2_new(0, 10, 0, 8),
+			["Position"] = udim2_new(0, 11, 0, 8),
 			["Size"] = 14,
 			["Font"] = 1,
 			["ZIndex"] = 60,
@@ -7410,8 +7410,8 @@ do
 				if slider_fill_obj then
 					create_instance("UIGradient", {
 						["Color"] = ColorSequence.new({
-							ColorSequenceKeypoint.new(0, color3_fromrgb(110, 110, 110)),
-							ColorSequenceKeypoint.new(1, color3_fromrgb(150, 150, 150)),
+							ColorSequenceKeypoint.new(0, color3_fromrgb(130, 130, 130)),
+							ColorSequenceKeypoint.new(1, color3_fromrgb(130, 130, 130)),
 						}),
 						["Parent"] = slider_fill_obj,
 					})
@@ -8835,7 +8835,7 @@ do
 					["Transparency"] = 0,
 					["Visible"] = true,
 				})
-				local shadow = ui_state["create_glow"](inside, 16, 1, 2.2)
+				local shadow = ui_state["create_glow"](inside, 20, 2, 2.4)
 				if shadow then
 					shadow["Color"] = color
 				end
