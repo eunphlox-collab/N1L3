@@ -5157,7 +5157,7 @@ do
 					0,
 					menu_position["X"]["Offset"] + frame["Size"]["X"] + 10,
 					0,
-					menu_position["Y"]["Offset"] + 8
+					menu_position["Y"]["Offset"]
 				)
 			end
 		end
@@ -5176,7 +5176,7 @@ do
 							0,
 							menu_position["X"]["Offset"] + frame["Size"]["X"] + 10,
 							0,
-							menu_position["Y"]["Offset"] + 8
+							menu_position["Y"]["Offset"]
 						)
 					end
 					p["border"]["Visible"] = true
@@ -5192,18 +5192,14 @@ do
 					if instant then
 						p["border"]["Transparency"] = 1
 						p["inside"]["Transparency"] = 1
-						p["line"]["Transparency"] = 0.5
-						p["line_two"]["Transparency"] = 0.5
-						p["label"]["Transparency"] = 0.5
+						p["label"]["Transparency"] = 1
 						if p["viewport"] then
 							p["viewport"]["ImageTransparency"] = 0
 						end
 					else
 						tween(p["border"], show_transparency, exponential, out, 0.18)
 						tween(p["inside"], show_transparency, exponential, out, 0.18)
-						tween(p["line"], half_transparency, exponential, out, 0.18)
-						tween(p["line_two"], half_transparency, exponential, out, 0.18)
-						tween(p["label"], half_transparency, exponential, out, 0.18)
+						tween(p["label"], show_transparency, exponential, out, 0.18)
 						if p["viewport"] then
 							tween(p["viewport"], { ImageTransparency = 0 }, exponential, out, 0.18)
 						end
@@ -5215,8 +5211,6 @@ do
 					if instant then
 						p["border"]["Transparency"] = 0
 						p["inside"]["Transparency"] = 0
-						p["line"]["Transparency"] = 0
-						p["line_two"]["Transparency"] = 0
 						p["label"]["Transparency"] = 0
 						if p["viewport"] then
 							p["viewport"]["ImageTransparency"] = 1
@@ -5226,8 +5220,6 @@ do
 					else
 						tween(p["border"], hide_transparency, exponential, out, 0.18)
 						tween(p["inside"], hide_transparency, exponential, out, 0.18)
-						tween(p["line"], hide_transparency, exponential, out, 0.18)
-						tween(p["line_two"], hide_transparency, exponential, out, 0.18)
 						tween(p["label"], hide_transparency, exponential, out, 0.18)
 						if p["viewport"] then
 							tween(p["viewport"], { ImageTransparency = 1 }, exponential, out, 0.18)
@@ -5259,7 +5251,7 @@ do
 				0,
 				menu_position["X"]["Offset"] + frame["Size"]["X"] + 10,
 				0,
-				menu_position["Y"]["Offset"] + 8
+				menu_position["Y"]["Offset"]
 			),
 			["Size"] = udim2_new(0, width, 0, height),
 			["Color"] = menu["colors"]["border"],
@@ -5272,24 +5264,13 @@ do
 
 		local preview_inside = drawing_proxy["new"]("Image", {
 			["Parent"] = preview_border,
-			["Position"] = udim2_new(0, 1, 0, 0),
-			["Size"] = udim2_new(1, -2, 1, -1),
-			["Color"] = menu["colors"]["section"],
+			["Position"] = udim2_new(0, 1, 0, 1),
+			["Size"] = udim2_new(1, -2, 1, -2),
+			["Color"] = menu["colors"]["background"],
 			["Transparency"] = 0,
 			["Rounding"] = 4,
 			["Data"] = pixel_image_data,
 			["ZIndex"] = 51,
-			["Visible"] = true,
-		})
-
-		local preview_line = drawing_proxy["new"]("Square", {
-			["Parent"] = preview_inside,
-			["Size"] = udim2_new(0, 9, 0, 1),
-			["Position"] = udim2_new(0, 1, 0, 0),
-			["Color"] = menu["colors"]["accent"],
-			["Transparency"] = 0,
-			["Filled"] = true,
-			["ZIndex"] = 59,
 			["Visible"] = true,
 		})
 
@@ -5298,22 +5279,10 @@ do
 			["Transparency"] = 0,
 			["Text"] = title,
 			["Parent"] = preview_inside,
-			["Position"] = udim2_new(0, 15, 0, -8),
-			["Size"] = 12,
+			["Position"] = udim2_new(0, 10, 0, 8),
+			["Size"] = 14,
 			["Font"] = 1,
 			["ZIndex"] = 60,
-			["Visible"] = true,
-		})
-
-		local text_bounds = preview_label["TextBounds"]["X"] + 20
-		local preview_line_two = drawing_proxy["new"]("Square", {
-			["Parent"] = preview_inside,
-			["Position"] = udim2_new(0, text_bounds, 0, 0),
-			["Size"] = udim2_new(1, -(text_bounds + 1), 0, 1),
-			["Color"] = menu["colors"]["accent"],
-			["Filled"] = true,
-			["Transparency"] = 0,
-			["ZIndex"] = 59,
 			["Visible"] = true,
 		})
 
@@ -5379,8 +5348,8 @@ do
 			local abs_sz = inside_obj["AbsoluteSize"]
 			local gui_origin = target_gui["AbsolutePosition"]
 			local pad_x = floor(6 * s + 0.5)
-			local pad_top = floor(12 * s + 0.5)
-			local pad_bot = floor(6 * s + 0.5)
+			local pad_top = floor(28 * s + 0.5)
+			local pad_bot = floor(8 * s + 0.5)
 			local pos = udim2_new(
 				0,
 				abs_pos["X"] - gui_origin["X"] + pad_x,
@@ -5404,8 +5373,6 @@ do
 			["subtab"] = subtab,
 			["border"] = preview_border,
 			["inside"] = preview_inside,
-			["line"] = preview_line,
-			["line_two"] = preview_line_two,
 			["label"] = preview_label,
 			["viewport"] = viewport,
 			["world"] = world,
@@ -5877,9 +5844,7 @@ do
 				self["overlay"] = nil
 			end
 			if self["border"] then
-				self["line_two"]:Destroy()
 				self["label"]:Destroy()
-				self["line"]:Destroy()
 				self["inside"]:Destroy()
 				self["border"]:Destroy()
 				self["border"] = nil
@@ -8999,8 +8964,6 @@ do
 			if ui_state["esp_previews"] then
 				for i = 1, #ui_state["esp_previews"] do
 					local p = ui_state["esp_previews"][i]
-					p["line"]["Color"] = color
-					p["line_two"]["Color"] = color
 					p["label"]["Color"] = color
 				end
 			end
@@ -10578,11 +10541,6 @@ do
 				function(color)
 					menu["colors"]["section"] = color
 					inside["Color"] = color
-					if ui_state["esp_previews"] then
-						for i = 1, #ui_state["esp_previews"] do
-							ui_state["esp_previews"][i]["inside"]["Color"] = color
-						end
-					end
 
 					for name, group in menu["groups"] do
 						for name, tab in group["tabs"] do
@@ -10764,6 +10722,12 @@ do
 					dropdown_inside["Color"] = color
 					list_inside["Color"] = color
 					drag_frame["Color"] = color
+
+					if ui_state["esp_previews"] then
+						for i = 1, #ui_state["esp_previews"] do
+							ui_state["esp_previews"][i]["inside"]["Color"] = color
+						end
+					end
 
 					for _, drawings in list_drawings do
 						drawings["inside"]["Color"] = color
