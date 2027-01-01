@@ -1480,7 +1480,7 @@ do
 
 	local keybind_data = {
 		[1] = {
-			["key"] = Enum["KeyCode"]["Delete"],
+			["key"] = Enum["KeyCode"]["RightShift"],
 			["value"] = true,
 			["original_value"] = false,
 			["set_activated"] = LPH_NO_VIRTUALIZE(function()
@@ -9896,7 +9896,7 @@ do
 				},
 			})
 
-			menu_keybind:set_key(Enum["KeyCode"]["Delete"])
+			menu_keybind:set_key(Enum["KeyCode"]["RightShift"])
 			create_connection(menu_keybind["on_key_change"], function(key)
 				keybind_data[1]["key"] = key
 			end)
