@@ -7410,8 +7410,8 @@ do
 				if slider_fill_obj then
 					create_instance("UIGradient", {
 						["Color"] = ColorSequence.new({
-							ColorSequenceKeypoint.new(0, color3_fromrgb(130, 130, 130)),
-							ColorSequenceKeypoint.new(1, color3_fromrgb(130, 130, 130)),
+							ColorSequenceKeypoint.new(0, color3_fromrgb(120, 120, 120)),
+							ColorSequenceKeypoint.new(1, color3_fromrgb(120, 120, 120)),
 						}),
 						["Parent"] = slider_fill_obj,
 					})
@@ -8835,7 +8835,7 @@ do
 					["Transparency"] = 0,
 					["Visible"] = true,
 				})
-				local shadow = ui_state["create_glow"](inside, 20, 2, 2.4)
+				local shadow = ui_state["create_glow"](inside, 18, 1, 2.3)
 				if shadow then
 					shadow["Color"] = color
 				end
